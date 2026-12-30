@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
+import EmailAlerts from "../components/EmailAlerts.jsx";
 import Pagination from "../components/Pagination.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import FilterSelect from "../components/FilterSelect.jsx";
@@ -55,6 +56,7 @@ export default function Notifications() {
     <main className={page}>
       <PageHeader title="Notifications" kicker={inbox.loading && !inbox.totalCount ? "" : inbox.unreadCount ? `${inbox.unreadCount.toLocaleString("en-IN")} unread` : "You’re all caught up"}>
         <FilterSelect label="Read status" value={inbox.read === "ALL" ? "" : inbox.read} options={[["", "Read and unread"], ["UNREAD", "Unread"], ["READ", "Read"]]} onChange={value => inbox.setRead(value || "ALL")} />
+        <EmailAlerts />
         <button type="button" disabled={busy || inbox.loading || Boolean(inbox.error) || !inbox.unreadCount} onClick={() => mark()} className={primaryButton}><Check weight="bold" className="h-4 w-4" />{busy ? "Updating…" : "Mark all as read"}</button>
       </PageHeader>
       <nav aria-label="Notification categories" className="-mx-3 flex shrink-0 gap-0.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">{categories.map(item => <button type="button" key={item.key} aria-pressed={inbox.kind === item.key} onClick={() => inbox.setKind(item.key)} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", inbox.kind === item.key ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{item.label}<span className={cn("text-[12px]", inbox.kind !== item.key && "text-muted-foreground")}>{categoryCount(item.key)}</span></button>)}</nav>

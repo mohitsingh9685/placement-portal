@@ -30,6 +30,7 @@ Keep backend secrets in the hosting provider's environment settings. Use the tra
 | Backend S3 | `AWS_BUCKET_NAME`, `AWS_BUCKET_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Private document bucket; credentials permit the application's object operations. |
 | Backend Cloudinary | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Signed profile-photo uploads and deletion. |
 | Backend Redis, if used | `REDIS_URL` | Use authenticated TLS (`rediss://`) for a hosted Redis service. |
+| Backend email, optional | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `EMAIL_DAILY_LIMIT`, `REMINDER_SECRET` | See [Email alerts](#email-alerts). Without them the portal works as before and sends nothing. |
 | Migration process, optional | `MIGRATION_MONGO_URI` | Separate migration credential; overrides `MONGO_URI` in database setup scripts. Do not add migration privileges to the API merely to run setup. |
 | Frontend build | `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID` | API URL ends in `/api`; Google client ID matches the backend. Both are public build-time values. |
 
@@ -57,6 +58,7 @@ node --env-file=backend/.env backend/scripts/setup-stage4.js --database PROJECT_
 node --env-file=backend/.env backend/scripts/setup-stage5.js --database PROJECT_DATABASE
 node --env-file=backend/.env backend/scripts/setup-stage6.js --database PROJECT_DATABASE
 node --env-file=backend/.env backend/scripts/setup-stage7.js --database PROJECT_DATABASE
+node --env-file=backend/.env backend/scripts/setup-stage8.js --database PROJECT_DATABASE
 ```
 
 | Script | Purpose |
@@ -66,6 +68,7 @@ node --env-file=backend/.env backend/scripts/setup-stage7.js --database PROJECT_
 | `setup-stage5.js` | Recruitment results, placement policy, and related application indexes. Creates a default policy only when absent. |
 | `setup-stage6.js` | List/report indexes on current collections. |
 | `setup-stage7.js` | Student query, notice and calendar collections/indexes. Ordinary admins then need `queries.manage` or `updates.manage` granted on the Admins page. |
+| `setup-stage8.js` | Email waiting list and daily run records. Apply it before turning email on. |
 
 These commands default to inspection. The setup inspections describe intended definitions; they are not a complete comparison of all live indexes. After reviewing the target and output, repeat each required command with `--apply`, in the same order. The setup scripts are additive and repeatable; they do not drop existing indexes. A failed or interrupted foundation migration can be rerun after resolving its reported conflict.
 
@@ -82,6 +85,27 @@ node --env-file=backend/.env backend/scripts/bootstrap-super-admin.js --database
 ```
 
 Inspect the result, then repeat with `--apply` for the intended real account. The script requires an exact database match and refuses to promote a different owner once a Super Admin exists. Later account management belongs in the Admins page; see [Workflows](WORKFLOWS.md).
+
+## Email alerts
+
+Email is sent through [Brevo](https://www.brevo.com)'s HTTPS API, because Render's free plan blocks SMTP. Turn it on in this order:
+
+1. Apply `setup-stage8.js` as described above.
+2. In Brevo, verify a sender address and create an API key. For real students, use an address on a domain you control and authenticate that domain; mail from a free address such as Gmail is often rejected.
+3. Try it from your computer. Add `BREVO_API_KEY`, `EMAIL_FROM` and `EMAIL_ONLY_TO` (your own address) to `backend/.env`, then run:
+
+   ```sh
+   node --env-file=backend/.env backend/scripts/send-test-email.js --to you@example.invalid
+   ```
+
+   Brevo can refuse internet addresses it does not know. If the command says so, allow yours under [Authorised IPs](https://app.brevo.com/security/authorised_ips). The live server needs the same for the outbound addresses Render shows for the service.
+
+4. In Render, set `BREVO_API_KEY`, `EMAIL_FROM`, `REMINDER_SECRET` (at least 32 random characters) and `EMAIL_DAILY_LIMIT` if your plan allows more than 300 a day. Do **not** set `EMAIL_ONLY_TO` there. The log says `Email alerts on` after a restart.
+5. In GitHub, under Settings > Secrets and variables > Actions, add the secrets `API_URL` (the API address ending in `/api`) and `REMINDER_SECRET` (the same value). [`daily-emails.yml`](../.github/workflows/daily-emails.yml) then starts the daily email at about 8 am India time. Start it once by hand from the Actions tab to check it.
+
+Outside production, email works only with `EMAIL_ONLY_TO`, and only those addresses are queued or sent to. This protects students when a local server uses the real database. It also means that an admin action taken on a local server does not email students.
+
+GitHub pauses scheduled workflows in a public repository after 60 days without activity; re-enable it from the Actions tab.
 
 ## Release and verify
 

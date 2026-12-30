@@ -4,6 +4,8 @@ import { protect, isStudent } from "../middleware/authMiddleware.js";
 import validate, { validateObjectId } from "../middleware/validateMiddleware.js";
 import SavedOpportunity from "../models/SavedOpportunity.js";
 import Notification from "../models/Notification.js";
+import Student from "../models/Student.js";
+import { EMAIL_TOPICS, emailConfig } from "../config/email.js";
 import { getPublishing } from "../services/publishingService.js";
 import { inbox, markNotificationsRead } from "../services/notificationService.js";
 import { deleteQuery, editQuery, followUp, myQueries, myQuery, raiseQuery } from "../services/queryService.js";
@@ -26,6 +28,13 @@ router.get("/notifications", wrap(async (req, res) => {
 }));
 router.post("/notifications/read", validate(z.object({ id: z.string().regex(/^[a-f0-9]{64}$/).optional(), before: z.string().datetime().optional() }).strict().refine(v => Boolean(v.id) !== Boolean(v.before), "Choose one notification or a read-through date")), wrap(async (req, res) => {
   await markNotificationsRead(req.user, req.body); res.json({ success: true });
+}));
+const emailAlerts = (user, off = []) => ({ enabled: emailConfig().enabled, email: user.email, topics: Object.fromEntries(EMAIL_TOPICS.map(topic => [topic, !off.includes(topic)])) });
+router.get("/email-alerts", (req, res) => { res.json(emailAlerts(req.user, req.user.emailOff)); });
+router.put("/email-alerts", validate(z.object(Object.fromEntries(EMAIL_TOPICS.map(topic => [topic, z.boolean()]))).strict()), wrap(async (req, res) => {
+  const off = EMAIL_TOPICS.filter(topic => !req.body[topic]);
+  await Student.updateOne({ _id: req.user._id }, { $set: { emailOff: off } });
+  res.json(emailAlerts(req.user, off));
 }));
 router.get("/saved", wrap(async (req, res) => {
   res.json({ saved: await SavedOpportunity.find({ student: req.user._id }).sort({ createdAt: -1 }).lean() });

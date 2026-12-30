@@ -109,7 +109,7 @@ export async function applyToCompany(req, res, next) {
           documents: [...(drive.attachments || []), ...(role.attachments || [])].map(doc => ({ ...(doc.toObject ? doc.toObject() : doc), id: documentId(doc) })), },
       }], { session });
       await Company.updateOne({ _id: drive.company }, { $inc: { totalApplicants: 1 } }, { session });
-      await notify({ key: `submitted:${application._id}`, recipient: student._id, kind: "APPLICATION", application: application._id, company: drive.company, title: "Application submitted", message: `Your application for ${role.title} has been received.` }, session);
+      await notify({ email: false, key: `submitted:${application._id}`, recipient: student._id, kind: "APPLICATION", application: application._id, company: drive.company, title: "Application submitted", message: `Your application for ${role.title} has been received.` }, session);
       await Notification.deleteMany({ recipient: student._id, company: drive.company, kind: "DEADLINE" }, { session });
     });
     await companyCache.invalidate();
@@ -195,7 +195,7 @@ export async function requestApplicationChange(req, res, next) {
       application.history.push({ title: `${req.body.kind === "CORRECTION" ? "Correction" : "Withdrawal"} requested`, message: req.body.reason, status: application.status });
       application.recruitmentRevision = (application.recruitmentRevision || 0) + 1;
       await application.save({ session });
-      await notify({ key: `request:${application.requests.at(-1)._id}`, recipient: application.student, company: application.company, application: application._id, kind: "REQUEST", title: "Request sent", message: "Your placement team will review your request. Your application remains unchanged until they decide." }, session);
+      await notify({ email: false, key: `request:${application.requests.at(-1)._id}`, recipient: application.student, company: application.company, application: application._id, kind: "REQUEST", title: "Request sent", message: "Your placement team will review your request. Your application remains unchanged until they decide." }, session);
     });
     res.status(201).json({ application: publicApplication(application) });
   } catch (error) { next(error); }

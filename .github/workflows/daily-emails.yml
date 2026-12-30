@@ -1,0 +1,20 @@
+name: Daily emails
+on:
+  schedule:
+    # 8:05 am in India. GitHub can start it late.
+    - cron: "35 2 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Start the daily email
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          REMINDER_SECRET: ${{ secrets.REMINDER_SECRET }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$REMINDER_SECRET" ]; then echo "Email alerts are not set up yet."; exit 0; fi
+          # A sleeping free server needs up to a minute to wake. Repeating the call is safe.
+          printf 'header = "Authorization: Bearer %s"\n' "$REMINDER_SECRET" | curl --config - --fail-with-body --silent --show-error --request POST --max-time 120 --retry 4 --retry-delay 20 --retry-all-errors "${API_URL%/}/jobs/daily-email"

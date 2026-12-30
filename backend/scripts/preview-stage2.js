@@ -16,7 +16,7 @@ process.env.ACCESS_TOKEN_SECRET = `preview-access-${randomUUID()}-${randomUUID()
 process.env.REFRESH_TOKEN_SECRET = `preview-refresh-${randomUUID()}-${randomUUID()}`;
 process.env.VITE_API_URL = "http://localhost:9107/api";
 process.env.VITE_GOOGLE_CLIENT_ID = "synthetic-preview";
-for (const key of Object.keys(process.env)) if (key === "MONGO_URI" || key === "REDIS_URL" || key.startsWith("AWS_") || key.startsWith("CLOUDINARY_")) delete process.env[key];
+for (const key of Object.keys(process.env)) if (key === "MONGO_URI" || key === "REDIS_URL" || key.startsWith("AWS_") || key.startsWith("CLOUDINARY_") || key.startsWith("BREVO_") || key.startsWith("EMAIL_")) delete process.env[key];
 const dbName = `placement_portal_preview_${randomUUID().replaceAll("-", "")}`;
 let vite, api;
 let stopping = false;
@@ -42,6 +42,11 @@ try {
   await setupStage6(mongoose.connection, { apply: true });
   const { setupStage7 } = await import("../migrations/stage7.js");
   await setupStage7(mongoose.connection, { apply: true });
+  const { setupStage8 } = await import("../migrations/stage8.js");
+  await setupStage8(mongoose.connection, { apply: true });
+  // Emails are kept in memory and shown at /__emails; none is ever sent.
+  const { replaceEmailSender } = await import("../config/email.js"), emails = [];
+  replaceEmailSender(async email => { emails.push(email); return "preview"; });
   const { default: Admin } = await import("../models/Admin.js");
   const { bootstrapSuperAdmin } = await import("../services/adminManagementService.js");
   await bootstrapSuperAdmin(fixture.admin.email, { apply: true });
@@ -102,6 +107,12 @@ try {
   documentStorage.upload = async file => { const key = randomUUID(); documents.set(key, file); return { key }; };
   documentStorage.remove = async key => { documents.delete(key); };
   documentStorage.sign = async key => `http://localhost:9107/__documents/${encodeURIComponent(key)}`;
+  app.get("/__emails", async (req, res) => {
+    const { runDailyEmail } = await import("../services/dailyEmailService.js"), { flushEmails } = await import("../services/emailService.js");
+    await runDailyEmail(); await flushEmails();
+    res.json(emails.map(({ to, subject }, index) => ({ to, subject, view: `/__emails/${index}` })));
+  });
+  app.get("/__emails/:index", (req, res) => { const email = emails[req.params.index]; if (!email) return res.status(404).send("No such email"); res.type("html").send(email.html); });
   app.get("/__documents/:key", (req, res) => {
     const file = documents.get(req.params.key);
     if (!file) return res.status(404).send("Synthetic document not found");

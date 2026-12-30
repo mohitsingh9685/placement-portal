@@ -182,7 +182,13 @@ Prefix: `/api/reports`. All require `reports.view` and return `Cache-Control: no
 | GET | `/groups` | Paginated `{ groups, total, page, limit, pages }` for branch, year or company |
 | GET | `/activity` | `{ days: [{ date, applications, offers }] }` for the last 30 India-time days, and `months: [{ month, applications, offers }]` for the last 7; accepts the cohort filters |
 
-### Notifications and saved drives — 5
+### Scheduled jobs — 1
+
+| Method | Path | Input / result |
+| --- | --- | --- |
+| POST | `/api/jobs/daily-email` | `Authorization: Bearer REMINDER_SECRET`, no cookies. `202 { success, day, queued }`; repeating it on the same day adds nothing. `503` when email is off. Source: [jobRoutes.js](../backend/routes/jobRoutes.js). |
+
+### Notifications, email choices and saved drives — 7
 
 Prefix: `/api/student`. All require Student and operate only on that student's data. Source: [studentExperienceRoutes.js](../backend/routes/studentExperienceRoutes.js).
 
@@ -190,6 +196,8 @@ Prefix: `/api/student`. All require Student and operate only on that student's d
 | --- | --- | --- |
 | GET | `/notifications` | `{ items, total, totalCount, unreadCount, counts, page, limit, pages, asOf }` |
 | POST | `/notifications/read` | Exactly one of `{ id }` or `{ before }`; `{ success }` |
+| GET | `/email-alerts` | `{ enabled, email, topics: { applications, queries, drives, notices } }` |
+| PUT | `/email-alerts` | All four topics as booleans; same result |
 | GET | `/saved` | `{ saved }`, own saved-drive records; unpaginated |
 | PUT | `/saved/:companyId` | `{ remind? }`; creates/updates saved record; `{ saved }` |
 | DELETE | `/saved/:companyId` | Removes own saved record and its deadline reminders; `{ success }` |

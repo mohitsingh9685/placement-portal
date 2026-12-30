@@ -4,6 +4,7 @@ import Application from "../models/Application.js";
 import RecruiterResult from "../models/RecruiterResult.js";
 import Drive from "../models/Drive.js";
 import JobRole from "../models/JobRole.js";
+import { queueEmails, withdrawEmails } from "./emailQueue.js";
 import Notification from "../models/Notification.js";
 import AuditLog from "../models/AuditLog.js";
 import PlacementPolicy from "../models/PlacementPolicy.js";
@@ -91,7 +92,16 @@ async function notifyChanges(batch, applications, session, undo = false) {
           : "Shortlisted for " + batch.targetName + ". " + batch.reason;
     return { updateOne: { filter: { _id: createHash("sha256").update(key).digest("hex") }, update: { $setOnInsert: { recipient: app.student, application: app._id, company: app.company, kind: "RESULT", title, message, createdAt: now } }, upsert: true } };
   });
-  if (operations.length) await Notification.bulkWrite(operations, { session, ordered: true });
+  if (!operations.length) return;
+  await Notification.bulkWrite(operations, { session, ordered: true });
+  let emails = operations.map(({ updateOne: { filter, update } }) => ({ _id: filter._id, ...update.$setOnInsert }));
+  if (undo) {
+    // Results not emailed yet are taken back quietly. Only students who saw the wrong one get the correction.
+    const original = app => createHash("sha256").update("round:" + batch._id + ":" + app._id).digest("hex");
+    const sent = new Set(await withdrawEmails(applications.map(original), session));
+    emails = emails.filter((_, index) => sent.has(original(applications[index])));
+  }
+  await queueEmails(emails, session);
 }
 async function writeChanges(batch, applications, changes, session, undo = false) {
   const now = new Date(Math.max(Date.now(), ...applications.map(app => new Date(app.updatedAt || 0).getTime() + 1)));

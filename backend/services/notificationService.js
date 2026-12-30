@@ -9,16 +9,20 @@ import Company from "../models/Company.js";
 import Application from "../models/Application.js";
 import ApiError from "../utils/ApiError.js";
 import { audienceFilter } from "./audienceService.js";
+import { queueEmails } from "./emailQueue.js";
 
 const idFor = key => createHash("sha256").update(key).digest("hex");
 export async function notifyMany(recipients, { key, ...fields }, session = null) {
   if (!recipients.length) return;
   await Notification.bulkWrite(recipients.map(recipient => ({ updateOne: { filter: { _id: idFor(`${key}:${recipient}`) }, update: { $setOnInsert: { ...fields, recipient, createdAt: new Date() } }, upsert: true } })), { session });
+  await queueEmails(recipients.map(recipient => ({ _id: idFor(`${key}:${recipient}`), ...fields, recipient })), session);
 }
-export async function notify({ key, ...fields }, session = null) {
+// `email: false` keeps an update inside the portal, for things the student has just done themselves.
+export async function notify({ key, email = true, ...fields }, session = null) {
   const _id = idFor(key);
   try { await Notification.updateOne({ _id }, { $setOnInsert: { ...fields, createdAt: new Date() } }, { upsert: true, session }); }
   catch (error) { if (session || error.code !== 11000) throw error; }
+  if (email) await queueEmails([{ _id, ...fields }], session);
   return _id;
 }
 
@@ -30,7 +34,7 @@ const audience = (student, now = new Date()) => ({
   ],
 });
 
-// Reminders are prepared when a student opens/polls the portal, with no worker or email service.
+// In-app reminders are prepared when a student opens or polls the portal. The daily email has its own list.
 export async function syncDeadlineReminders(student, now = new Date()) {
   const saved = await SavedOpportunity.find({ student: student._id, remind: true }).select("company").lean();
   const drives = await Drive.find({ company: { $in: saved.map(s => s.company) }, status: "PUBLISHED", registrationDeadline: { $gt: now, $lte: new Date(now.getTime() + 86400000) } }).select("company title registrationDeadline").lean();
@@ -42,7 +46,7 @@ export async function syncDeadlineReminders(student, now = new Date()) {
   const companies = new Map((await Company.find({ _id: { $in: due.map(d => d.company) } }).select("companyName").lean()).map(c => [String(c._id), c]));
   for (const drive of due) {
     await Notification.deleteMany({ recipient: student._id, kind: "DEADLINE", company: drive.company, expiresAt: { $ne: drive.registrationDeadline } });
-    await notify({ key: `deadline:${student._id}:${drive._id}:${drive.registrationDeadline.toISOString()}`, recipient: student._id, kind: "DEADLINE", company: drive.company, title: "Application deadline approaching", message: `${companies.get(String(drive.company))?.companyName || drive.title}: your saved drive closes within 24 hours.`, expiresAt: drive.registrationDeadline });
+    await notify({ email: false, key: `deadline:${student._id}:${drive._id}:${drive.registrationDeadline.toISOString()}`, recipient: student._id, kind: "DEADLINE", company: drive.company, title: "Application deadline approaching", message: `${companies.get(String(drive.company))?.companyName || drive.title}: your saved drive closes within 24 hours.`, expiresAt: drive.registrationDeadline });
   }
 }
 

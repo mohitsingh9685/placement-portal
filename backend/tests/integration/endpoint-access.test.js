@@ -28,7 +28,7 @@ const ApprovedStudent = (await import("../../models/ApprovedStudent.js")).defaul
 const routers = await Promise.all([
   ["/api/auth", "authRoutes"], ["/api/admin/accounts", "adminRoutes"], ["/api/admin", "adminSupportRoutes"], ["/api/admin/roster", "rosterRoutes"],
   ["/api/company", "companyRoutes"], ["/api/application", "applicationRoutes"], ["/api/recruitment", "recruitmentRoutes"],
-  ["/api/reports", "reportRoutes"], ["/api/student", "studentExperienceRoutes"], ["/api/v1/upload", "upload.routes"],
+  ["/api/reports", "reportRoutes"], ["/api/student", "studentExperienceRoutes"], ["/api/v1/upload", "upload.routes"], ["/api/jobs", "jobRoutes"],
 ].map(async ([mount, file]) => [mount, (await import(`../../routes/${file}.js`)).default]));
 
 // Every route is classified explicitly. New or duplicate endpoints fail the
@@ -92,6 +92,8 @@ const routes = [
   ["DELETE", "/api/admin/notices/:noticeId", "updates.manage"],
   ["GET", "/api/student/notifications", "student"],
   ["POST", "/api/student/notifications/read", "student"],
+  ["GET", "/api/student/email-alerts", "student"],
+  ["PUT", "/api/student/email-alerts", "student"],
   ["GET", "/api/student/saved", "student"],
   ["PUT", "/api/student/saved/:companyId", "student"],
   ["DELETE", "/api/student/saved/:companyId", "student"],
@@ -115,6 +117,8 @@ const routes = [
 const publicRoutes = [
   ["GET", "/"], ["GET", "/health"], ["GET", "/api/academics"],
   ["POST", "/api/auth/google"], ["POST", "/api/auth/refresh"], ["POST", "/api/auth/logout"],
+  // Signed with its own secret instead of an account; see email.test.js.
+  ["POST", "/api/jobs/daily-email"],
   ["GET", "/api/company/guest"], ["GET", "/api/company/guest/:id"],
   ["GET", "/api/company/guest/:id/drive/documents/:documentId"],
   ["GET", "/api/v1/upload/jd/guest/view/:companyId"],

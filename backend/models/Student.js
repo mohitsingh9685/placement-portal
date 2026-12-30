@@ -82,6 +82,8 @@ const studentSchema = new mongoose.Schema(
     resume: documentSchema,
     profileVersion: { type: Number, default: 0 },
     applicationVersion: { type: Number, default: 0 },
+    // Email topics this student switched off; see config/email.js.
+    emailOff: { type: [String], default: undefined },
     legacyPlacementRecorded: Boolean,
     placementTrackingVersion: Number,
 

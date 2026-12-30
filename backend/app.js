@@ -14,6 +14,7 @@ import companyRoutes from "./routes/companyRoutes.js";
 import applicationRoutes from "./routes/applicationRoutes.js";
 import uploadRoutes from "./routes/upload.routes.js";
 import studentExperienceRoutes from "./routes/studentExperienceRoutes.js";
+import jobRoutes from "./routes/jobRoutes.js";
 import rateLimiter from "./middleware/rateLimiter.js";
 import csrfProtection from "./middleware/csrfMiddleware.js";
 import errorMiddleware from "./middleware/errorMiddleware.js";
@@ -44,6 +45,7 @@ export function createApp({ rateLimit = true } = {}) {
   app.use("/api/reports", reportRoutes);
   app.use("/api/application", applicationRoutes);
   app.use("/api/student", studentExperienceRoutes);
+  app.use("/api/jobs", jobRoutes);
   app.use("/api/v1/upload", uploadRoutes);
   app.get("/api/protected", protect, (req, res) => res.json({ success: true, user: serializeUser(req.user) }));
   app.use((req, res) => res.status(404).json({ success: false, message: "Route not found" }));

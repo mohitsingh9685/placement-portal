@@ -13,7 +13,8 @@ try {
   const indexes = await mongoose.connection.db.collection("applications").listIndexes().toArray();
   if (!indexes.some(index => index.name === "student_drive_unique" && index.unique && index.key.student === 1 && index.key.drive === 1)) throw new Error("Stage 2 indexes are incomplete. Re-run the migration apply command.");
   connectRedis();
-  createApp().listen(process.env.PORT || 9000, () => console.log("Placement API started"));
+  const { startEmailWorker } = await import("./services/emailService.js");
+  createApp().listen(process.env.PORT || 9000, () => { console.log("Placement API started"); startEmailWorker(); });
 } catch (error) {
   console.error("Server failed to start:", error.message);
   await mongoose.disconnect();

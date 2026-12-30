@@ -143,7 +143,23 @@ Source: [offerService.js](../backend/services/offerService.js).
 
 Published-drive announcements are shared notifications, visible to students whose accounts existed when the announcement was created. Application, result and request updates are private to the owning student. Read receipts are per student. Mark-all-read uses the last inbox `asOf` cutoff so newly arriving notifications stay unread.
 
-Saving a drive does not reserve a role or change eligibility. When reminders are enabled, inbox polling prepares an in-app reminder during the last 24 hours before the deadline, provided the student has not applied and an active role's Applied round is still open. Closure, application, changed deadlines, disabling reminders or unsaving suppress stale reminders. This mechanism is polling-based; it is not an email sender or scheduled background job.
+Saving a drive does not reserve a role or change eligibility. When reminders are enabled, inbox polling prepares an in-app reminder during the last 24 hours before the deadline, provided the student has not applied and an active role's Applied round is still open. Closure, application, changed deadlines, disabling reminders or unsaving suppress stale reminders. This in-app reminder is separate from the daily email below.
+
+### Email alerts
+
+Email is optional and off until it is [set up](DEPLOYMENT.md#email-alerts). Students choose what they get under Notifications > Email alerts; everything is on at first.
+
+| Email | When |
+| --- | --- |
+| Results, offers, request decisions and events for applicants | Within minutes. Results wait five minutes, so one that is undone at once is never emailed. |
+| Query replies | Within minutes |
+| Drives closing today or tomorrow, new drives, notices and events | One daily email, only when there is something to say |
+
+- The daily email lists only drives the student qualifies for, has not applied to, and may still join under the placement policy. Notices follow their audience.
+- A personal email is queued in the same transaction as the change it describes. Its fixed ID means it is queued once, and one server claims it before sending.
+- An email that certainly was not sent is tried up to five times. If the service may have accepted it, it is not repeated. Personal emails are dropped after three days and daily ones after 20 hours.
+- A fifth of the daily allowance is kept for personal emails. When the allowance runs out, the rest wait.
+- Students without active portal access get nothing. Records are deleted after 90 days and never contain the address.
 
 Admin recent activity shows the latest five of that admin's audit events. The underlying audit history is retained; the display limit is not a five-record storage cap.
 
@@ -155,7 +171,7 @@ Reports deliberately answer a different question from application snapshots:
 - Recorded offers count the current offer record on each application, including declined/revoked records. Active offers are issued, accepted or joined. Reissuing an offer does not create a second current offer count on that application.
 - A report response is a current read, not a stored reporting snapshot; separate requests can reflect intervening activity.
 
-Sources: [notificationService.js](../backend/services/notificationService.js), [adminActivityService.js](../backend/services/adminActivityService.js), [reportService.js](../backend/services/reportService.js).
+Sources: [notificationService.js](../backend/services/notificationService.js), [emailQueue.js](../backend/services/emailQueue.js), [emailService.js](../backend/services/emailService.js), [dailyEmailService.js](../backend/services/dailyEmailService.js), [adminActivityService.js](../backend/services/adminActivityService.js), [reportService.js](../backend/services/reportService.js).
 
 ## Student queries
 

@@ -15,3 +15,5 @@ export const audienceSchema = z.object({
 export const audienceFilter = student => ({ $and: Object.entries(fields).map(([list, field]) => ({
   $or: [{ [`audience.${list}.0`]: { $exists: false } }, ...(student[field] == null || student[field] === "" ? [] : [{ [`audience.${list}`]: student[field] }])],
 })) });
+// The same rule for a record already loaded into memory.
+export const inAudience = (student, audience) => Object.entries(fields).every(([list, field]) => !audience?.[list]?.length || audience[list].includes(student[field]));
