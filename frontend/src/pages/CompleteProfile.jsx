@@ -48,9 +48,9 @@ export default function CompleteProfile() {
   if (!user || isStaffRole(user.role)) return null;
   return <div className="app-shell">
     <form onSubmit={submit} className={page} aria-label="Complete your profile">
-      <div className="flex h-[72px] items-center"><Logo className="h-[34px]" /></div>
+      <div className="flex h-[52px] shrink-0 items-center"><Logo name /></div>
       <PageHeader kicker={`Welcome${user.name ? `, ${user.name.split(" ")[0]}` : ""}`} title="Set up your profile"><p className="max-w-[44ch] text-[14px] leading-6 text-muted-foreground">Recruiters see these details when you apply, and they decide which drives are open to you.</p></PageHeader>
-      <div className="grid items-start gap-1.5 lg:grid-cols-[minmax(320px,31%)_minmax(0,1fr)]">
+      <div className="fill-cols grid items-start gap-1.5 lg:grid-cols-[minmax(320px,31%)_minmax(0,1fr)]">
         <aside className="contents min-w-0 gap-1.5 lg:grid [&>section:last-child]:order-last">
           <section className={panel}><h2 className="mb-5 text-[14px] font-normal leading-5 text-muted-foreground">You</h2><ProfileIdentityFields form={form} onChange={change} disabled={loading} /><p className="mt-4 break-words text-[13px] leading-5 text-muted-foreground">Signed in as {user.email}</p></section>
           <ProfilePortfolio form={form} onChange={change} disabled={loading} editing />

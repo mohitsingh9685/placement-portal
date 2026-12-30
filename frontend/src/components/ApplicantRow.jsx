@@ -11,13 +11,13 @@ export default function ApplicantRow({ application: app, showRole, selectable, s
   const snapshot = app.effectiveSnapshot || app.snapshot || {}, name = snapshot.name || "Unknown student", title = app.snapshot?.roleTitle || app.role?.title;
   const status = applicationStatus(app.status), round = app.currentStageName || "Applied", canSelect = selectable && IN_PROGRESS.includes(app.status);
   const pending = app.requests?.some(request => request.status === "PENDING");
-  return <li className={cn("group relative grid grid-cols-2 items-start gap-x-4 gap-y-3.5 rounded-xl bg-card px-5 py-4 lg:items-center lg:gap-x-6", applicantColumns, selected && "ring-2 ring-inset ring-primary")}>
+  return <li className={cn("group relative grid grid-cols-2 items-start gap-x-4 gap-y-3.5 px-4 py-3 transition-colors hover:bg-muted/60 lg:py-1.5 lg:items-center lg:gap-x-6", applicantColumns, selected && "ring-2 ring-inset ring-primary")}>
     <div className="col-span-2 flex min-w-0 items-center gap-4 pr-10 lg:col-span-1 lg:pr-0">
-      {selectable ? <label className={cn("relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-[14px] transition-colors focus-within:ring-2 focus-within:ring-ring", canSelect && "cursor-pointer", selected ? "bg-primary" : "bg-muted")}>
+      {selectable ? <label className={cn("relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[14px] transition-colors focus-within:ring-2 focus-within:ring-ring", canSelect && "cursor-pointer", selected ? "bg-primary" : "bg-muted")}>
         {canSelect && <input type="checkbox" aria-label={`Select ${snapshot.name || snapshot.email}`} checked={selected} onChange={event => onSelect(event.target.checked)} className={cn("peer absolute inset-0 m-auto h-[18px] w-[18px] cursor-pointer accent-brand transition-opacity", selected ? "" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 max-lg:opacity-100")} />}
         <span aria-hidden="true" className={cn(canSelect && (selected ? "hidden" : "max-lg:hidden peer-focus-visible:invisible group-hover:invisible"))}>{initials(name)}</span>
-      </label> : <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted text-[14px]">{initials(name)}</span>}
-      <div className="min-w-0"><h3 className="truncate text-[16px] leading-6"><button type="button" aria-haspopup="dialog" onClick={onOpen} title={name} className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-ring">{name}</button></h3>
+      </label> : <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-[14px]">{initials(name)}</span>}
+      <div className="min-w-0"><h3 className="truncate text-[14px] leading-5"><button type="button" aria-haspopup="dialog" onClick={onOpen} title={name} className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-ring">{name}</button></h3>
         <p title={snapshot.email} className="truncate text-[13px] leading-5 text-muted-foreground">{snapshot.email}</p></div>
     </div>
     <dl className="contents">

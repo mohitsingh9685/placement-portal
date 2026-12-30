@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyDrive, newRole, editorFromGraph, drivePayload, fromIndiaInput, toIndiaInput, moveRound } from "../src/utils/driveEditor.js";
 import { checkCompanyEligibility, checkRoleEligibility } from "../src/utils/eligibility.js";
-import { formatCompensation } from "../src/utils/compensation.js";
+import { formatCompensation, mainCompensation } from "../src/utils/compensation.js";
 import { selectedPrograms, selectCourses, selectCourseBranches, selectableBranches } from "../src/utils/academics.js";
 import { driveSchema } from "../../backend/validators/driveValidator.js";
 import { academicPrograms } from "../../backend/config/academicPrograms.js";
@@ -171,4 +171,17 @@ test("a multi-role drive is eligible when at least one open role matches", () =>
 test("finalized application rounds are closed in student eligibility displays", () => {
   const result = checkRoleEligibility(student, { ...role, finalizedStages: ["applied"] }, drive);
   assert.equal(result.eligible, false); assert.equal(result.reason, "Registration closed");
+});
+
+test("a table shows only the main CTC or stipend and says when it left something out", () => {
+  const main = description => { const { label, more } = mainCompensation({ compensation: { mode: "TEXT", description } }); return [label, more]; };
+  assert.deepEqual(main("CTC Offered: INR 7 Lakhs per annum"), ["₹7 LPA", false]);
+  assert.deepEqual(main("Stipend: ₹20,000–30,000/month PPO: ₹6–12 LPA (based on internship performance)"), ["₹20,000–30,000/month", true]);
+  assert.deepEqual(main("₹4 LPA fixed at joining → ₹5 LPA after 6 months"), ["₹4 LPA", true]);
+  assert.deepEqual(main("Internship: 3 Months | 21 hrs/week | ₹7,500/month"), ["₹7,500/month", true]);
+  assert.deepEqual(main("In-hand ₹60,000 per month, CTC 9.6 LPA"), ["₹9.6 LPA", true]);
+  assert.deepEqual(main("Joining bonus ₹1,00,000 + 8 LPA"), ["₹8 LPA", true]);
+  assert.deepEqual(main("Up to 10 LPA"), ["Up to ₹10 LPA", false]);
+  assert.deepEqual(main("6 months training, 2 rounds"), ["6 months training, 2 rounds", false]);
+  assert.equal(mainCompensation({ compensation: { amount: 20000, period: "MONTHLY" } }).label, "₹20,000/month");
 });

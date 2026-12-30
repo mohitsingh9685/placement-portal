@@ -157,6 +157,23 @@ Reports deliberately answer a different question from application snapshots:
 
 Sources: [notificationService.js](../backend/services/notificationService.js), [adminActivityService.js](../backend/services/adminActivityService.js), [reportService.js](../backend/services/reportService.js).
 
+## Student queries
+
+A query is `OPEN` while it waits for staff and `ANSWERED` while it waits for the student. Staff close it as `RESOLVED` or `REJECTED`, always with a message the student sees.
+
+- A student can have 10 active queries. They can edit one only until the first staff reply, and delete their own at any time.
+- A student reply returns the query to `OPEN`. That also reopens a solved query; a rejected one takes no more replies.
+- Anyone with `queries.manage` can answer. Assignment names who is responsible; it does not lock others out. Private notes and assignment notes never reach the student.
+- Replies, results and assignments check `revision`, so two admins cannot unknowingly answer the same version.
+
+Source: [queryService.js](../backend/services/queryService.js).
+
+## Calendar and notices
+
+Events and notices go to everyone unless limited by course, branch or graduating year, using each student's **current** profile. An event tied to a company can instead go only to students still in that company's process. Students are told when an event is added, meaningfully changed or cancelled. Drive deadlines appear on the calendar automatically.
+
+Source: [campusService.js](../backend/services/campusService.js).
+
 ## Changing a workflow safely
 
 Keep authorization and validation on the server, preserve revisions and transaction boundaries, and retain historical snapshots/audit records. Legacy single-role publishing and simple status-update routes remain for older records; current records explicitly reject those shortcuts. Compatibility behavior is not permission to migrate records implicitly in a UI request.

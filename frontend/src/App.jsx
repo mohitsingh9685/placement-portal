@@ -16,6 +16,9 @@ import CompleteProfile from "./pages/CompleteProfile";
 import StudentViewCompany from "./pages/StudentViewCompany";
 import AdminViewApplications from "./pages/AdminViewApplications";
 import AdminCompanyRoles from "./pages/AdminCompanyRoles.jsx";
+import Queries from "./pages/Queries.jsx";
+import AdminQueries from "./pages/AdminQueries.jsx";
+import PlacementCalendar from "./pages/PlacementCalendar.jsx";
 import Notifications from "./pages/Notifications.jsx";
 import NotificationProvider from "./notifications/NotificationProvider.jsx";
 import AuthProvider from "./auth/AuthProvider.jsx";
@@ -33,6 +36,8 @@ export default function App() {
     <Route element={<RequireSession role="student" />}>
       <Route path="/profile" element={<Profile />} />
       <Route path="/notifications" element={<Notifications />} />
+      <Route path="/queries" element={<Queries />} />
+      <Route path="/calendar" element={<PlacementCalendar />} />
     </Route>
     <Route element={<RequireSession role="student" requireComplete={false} />}>
       <Route path="/complete-profile" element={<CompleteProfile />} />
@@ -40,9 +45,11 @@ export default function App() {
     <Route element={<RequireSession role="admin" />}>
       <Route path="/admin" element={<AdminOverview />} />
       <Route path="/admin/companies" element={<AdminDashboard />} />
+      <Route path="/admin/calendar" element={<PlacementCalendar />} />
       <Route path="/admin-profile" element={<AdminProfile />} />
     </Route>
     <Route element={<RequireSession role="admin" permission="reports.view" />}><Route path="/admin/reports" element={<PlacementReports />} /></Route>
+    <Route element={<RequireSession role="admin" permission="queries.manage" />}><Route path="/admin/queries" element={<AdminQueries />} /></Route>
     <Route element={<RequireSession role="super_admin" />}>
       <Route path="/admin/accounts" element={<AdminAccounts />} />
     </Route>

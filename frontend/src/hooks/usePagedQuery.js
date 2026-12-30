@@ -25,5 +25,5 @@ export default function usePagedQuery(path, params = {}, pollMs = 0) {
     if (pollMs) { window.addEventListener("focus", reloadVisible); document.addEventListener("visibilitychange", reloadVisible); }
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", reloadVisible); document.removeEventListener("visibilitychange", reloadVisible); };
   }, [path, query, key, pollMs]);
-  return { key, data: result?.key === key ? result.data : null, error: result?.key === key ? result.error : "", loading: Boolean(path && result?.key !== key), refresh };
+  return { key, data: result?.key === key ? result.data : null, last: result?.data || null, error: result?.key === key ? result.error : "", loading: Boolean(path && result?.key !== key), refresh };
 }

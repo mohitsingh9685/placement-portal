@@ -1,6 +1,7 @@
 import { checkCompanyEligibility } from "./eligibility.js";
 import { applicationProgress } from "./applicationProgress.js";
 import { profileChecklist } from "./studentExperience.js";
+import { clock, dayKey, eventLabel, relativeDay } from "./support.js";
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 export const IN_PROGRESS = ["APPLIED", "SHORTLISTED", "INTERVIEW"];
@@ -70,6 +71,48 @@ export function studentOverview({ user, companies = [], applications = [], count
     standing: cgpaStanding(companies, user?.cgpa) };
 }
 
+export function greeting(now = Date.now()) {
+  const hour = Number(new Date(now).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }));
+  return hour < 5 ? "Hello" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+// Which drives fit this student, by the first thing that rules each one out. Closed drives count too,
+// so they are judged on their criteria alone.
+const REASONS = [["CGPA", /cgpa/i], ["Backlogs", /backlog/i], ["Course or year", /course|branch|year/i]];
+export function driveFit(user, companies = []) {
+  const counts = { "You qualify": 0, CGPA: 0, Backlogs: 0, "Course or year": 0, Other: 0 };
+  for (const company of companies) {
+    const drive = { ...company.drive, status: "PUBLISHED", registrationDeadline: null };
+    const results = (company.roles || []).filter(role => role.isActive !== false).map(role => checkCompanyEligibility(user, { drive, registrationDeadline: null, roles: [{ ...role, finalizedStages: [], resumeRequired: false }] }));
+    if (!results.length) continue;
+    counts[results.some(result => result.eligible) ? "You qualify" : REASONS.find(([, pattern]) => pattern.test(results[0].reason))?.[0] || "Other"] += 1;
+  }
+  return counts;
+}
+
+const nameOf = application => application.company?.companyName || "the company";
+
+// The single most useful thing for this student right now, most urgent first.
+export function studentNextStep({ user, overview, applications = [], events = [], queries = [], now = Date.now() }) {
+  const guest = Boolean(user?.isGuest), today = dayKey(now);
+  const offer = applications.find(app => app.offer?.status === "ISSUED");
+  if (offer) return { id: "offer", label: "Offer waiting", title: `${nameOf(offer)} has made you an offer`, to: `/applications#application-${offer._id}`, action: "View offer", visual: "track", application: offer };
+  const event = events.find(item => item.source === "EVENT" && new Date(item.endsAt || item.startsAt) > now), eventStep = event && { id: "event", label: `${eventLabel(event.type)} ${relativeDay(dayKey(event.startsAt), today).replace(/^T/, "t")}`, title: [event.company?.companyName, event.title].filter(Boolean).join(": "), detail: [clock(event.startsAt), event.venue].filter(Boolean).join(", "), to: `/calendar?day=${dayKey(event.startsAt)}`, action: "See details", visual: "countdown", until: event.startsAt };
+  if (eventStep && new Date(event.startsAt) - now < 3 * DAY) return eventStep;
+  const missing = overview.checklist.filter(item => !item.complete);
+  if (missing.length && !guest) return { id: "profile", label: "Finish your profile", title: `Add your ${missing[0].label.replace(/^[A-Z](?![A-Z])/, letter => letter.toLowerCase())}`, to: "/profile", action: "Open profile", visual: "steps", done: overview.ready, total: overview.checklist.length };
+  const answered = queries.find(query => query.status === "ANSWERED");
+  if (answered) return { id: "query", label: "Reply received", title: answered.subject, to: `/queries?open=${answered._id}`, action: "Read the reply" };
+  const drive = overview.eligible[0];
+  if (drive) return { id: "drive", label: "Apply next", title: `Apply to ${drive.companyName}`, to: `/student/company/${drive._id}`, action: "View drive", visual: "countdown", until: drive.registrationDeadline };
+  const active = applications.find(app => IN_PROGRESS.includes(app.status));
+  if (active) return { id: "application", label: "In progress", title: `${nameOf(active)}: ${applicationProgress(active).name}`, to: `/applications#application-${active._id}`, action: "View application", visual: "track", application: active };
+  if (eventStep) return eventStep;
+  const won = applications.find(app => SELECTED.includes(app.status));
+  if (won) return { id: "won", label: "Congratulations", title: `${won.offer?.status === "JOINED" ? "You’ve joined" : won.offer?.status === "ACCEPTED" ? "You’re going to" : "You were selected by"} ${nameOf(won)}`, to: `/applications#application-${won._id}`, action: "View application", visual: "track", application: won };
+  if (overview.open.length) return { id: "open", label: "Open drives", title: `${plural(overview.open.length, "drive")} taking applications`, to: "/drives", action: "Browse drives" };
+  return { id: "quiet", label: "All set", title: "You’re ready for the next drive", to: "/drives", action: "See past drives" };
+}
 // Insights are lists of [text, emphasised] parts, so pages never build HTML from data.
 export function studentInsights({ user, overview, applications = [], now = Date.now() }) {
   const { eligible, open, checklist } = overview, cards = [];
@@ -94,4 +137,16 @@ export function adminInsights({ report, applications, companies = [], now = Date
   if (drafts.length) cards.push({ id: "drafts", title: "Drafts", to: "/admin/companies", parts: [[plural(drafts.length, "draft drive"), true], [` ${drafts.length === 1 ? "is" : "are"} not visible to students yet`]] });
   if (!cards.length) cards.push({ id: "quiet", title: "All clear", to: "/admin/companies", parts: [["Nothing needs you", true], [" right now. Publish a drive to start collecting applications"]] });
   return cards.slice(0, 3);
+}
+
+// What is waiting on the placement team, most urgent first. Zeros stay, so the list is always the same.
+export function adminTasks({ report, requestCount = 0, queries, companies = [], now = Date.now() }) {
+  const soon = companies.filter(company => isDriveOpen(company, now) && company.registrationDeadline && new Date(company.registrationDeadline) - now < 2 * DAY).length;
+  return [
+    queries && { id: "queries", count: queries.counts?.OPEN || 0, title: "Queries to answer", tone: "coral", to: "/admin/queries" },
+    requestCount != null && { id: "requests", count: requestCount, title: "Requests to review", tone: "violet", to: "/admin/companies" },
+    { id: "soon", count: soon, title: "Drives closing in 48 hours", tone: "amber", to: "/admin/companies" },
+    { id: "drafts", count: companies.filter(company => company.drive?.status === "DRAFT").length, title: "Drafts to publish", tone: "pink", to: "/admin/companies" },
+    report && { id: "profiles", count: report.incompleteProfiles || 0, title: "Incomplete profiles", tone: "green", to: "/admin/reports" },
+  ].filter(Boolean);
 }

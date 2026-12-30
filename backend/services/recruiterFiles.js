@@ -22,7 +22,7 @@ const csvCell = value => {
 export async function exportApplicants(rows, columns, format) {
   if (format === "csv") return Buffer.from("\uFEFF" + [columns.map(key => COLUMN_INFO[key][0]), ...rows.map(row => columns.map(key => row[key]))].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n");
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Placement Portal";
+  workbook.creator = "Placemint";
   const sheet = workbook.addWorksheet("Applicants", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
   sheet.columns = columns.map(key => ({ header: COLUMN_INFO[key][0], key, width: COLUMN_INFO[key][1] }));
   for (const data of rows) sheet.addRow(Object.fromEntries(columns.map(key => [key, data[key] ?? null])));

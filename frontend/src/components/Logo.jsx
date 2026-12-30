@@ -1,8 +1,13 @@
-export default function Logo({ className = "h-8" }) {
-  return <svg viewBox="0 0 60 34" className={className} role="img" aria-label="MAIT Placement Portal">
-    <rect width="60" height="34" rx="17" className="fill-brand" />
-    <path d="M30 5.5 43.5 13 30 20.5 16.5 13z" fill="#0a0a0a" />
-    <path d="M21.5 18.2 30 23l8.5-4.8v5.6C36.4 27 33.4 28.5 30 28.5s-6.4-1.5-8.5-4.7z" fill="#0a0a0a" />
-    <path d="M43.5 13v9.5" stroke="#0a0a0a" strokeWidth="1.8" strokeLinecap="round" />
-  </svg>;
+import { BRAND } from "../brand.js";
+import { cn } from "@/lib/utils";
+
+// A "P" whose bowl is a mint leaf. `name` adds the wordmark; `onBrand` swaps the colours for green surfaces.
+export default function Logo({ className = "h-[34px]", name = false, nameClassName, onBrand = false }) {
+  return <span role="img" aria-label={BRAND} className="inline-flex items-center gap-2.5">
+    <svg viewBox="0 0 34 34" aria-hidden="true" className={cn("shrink-0", className)}>
+      <rect width="34" height="34" rx="10" className={onBrand ? "insight-mark" : "fill-brand"} />
+      <path d="M9 8h4v18.5H9zM14.8 20v-5A7 7 0 0 1 21.8 8h4.7v5a7 7 0 0 1-7 7z" className={onBrand ? "fill-brand dark:fill-brand-foreground" : "fill-brand-foreground"} />
+    </svg>
+    {name && <span aria-hidden="true" className={cn("text-[21px] leading-none tracking-[-0.035em]", nameClassName)}>{BRAND}</span>}
+  </span>;
 }

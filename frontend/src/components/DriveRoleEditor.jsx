@@ -21,10 +21,10 @@ function Courses({ value, onChange, programs }) {
     onChange(selectCourses(value, checked ? [...selections.map(p => p.course), course] : selections.map(p => p.course).filter(c => c !== course), programs));
     if (checked) setSelected(course);
   }
-  return <div className="space-y-6 outline-none" data-editor-field="courses" tabIndex={-1}>
+  return <div className="space-y-4 outline-none" data-editor-field="courses" tabIndex={-1}>
     <CheckRow label="All courses and branches" hint="Anyone in the college can apply, whatever they study." checked={value.allCourses} onChange={allCourses => onChange({ ...value, allCourses, programs: [], branches: "" })} />
     {unavailable.length > 0 && <p className="rounded-lg bg-warning/10 p-4 text-[14px] leading-5">No longer offered: {unavailable.map(p => p.course).join(", ")}. <button type="button" className="underline underline-offset-4" onClick={() => onChange(selectCourses(value, selections.map(p => p.course), programs))}>Remove unavailable courses</button></p>}
-    <div className="grid gap-x-10 gap-y-8 border-t border-border pt-6 sm:grid-cols-[230px_minmax(0,1fr)]">
+    <div className="grid gap-x-10 gap-y-4 border-t border-border pt-4 sm:grid-cols-[230px_minmax(0,1fr)]">
       <div><h3 className={heading}>Courses</h3><ul className="mt-3 space-y-0.5">{programs.map(program => { const included = selections.find(p => p.course === program.course), shown = current?.course === program.course; return <li key={program.course} className={cn("flex items-center gap-3 rounded-lg px-3", shown && "bg-muted")}>
         <input aria-label={`Include ${program.course}`} type="checkbox" className="h-4 w-4 shrink-0 accent-primary" checked={Boolean(included)} onChange={e => toggle(program.course, e.target.checked)} />
         <button type="button" aria-pressed={shown} className={cn("flex min-w-0 flex-1 items-center justify-between gap-2 rounded py-2.5 text-left text-[14px] leading-5", focusRing)} onClick={() => { if (!included) toggle(program.course, true); setSelected(program.course); }}><span className="min-w-0 break-words">{program.course}</span><span className="flex shrink-0 items-center gap-2 text-[12px] text-muted-foreground">{included && (included.allBranches ? "All" : included.branches.length)}<ChevronRight weight="bold" aria-hidden="true" className="h-3 w-3" /></span></button>
@@ -82,7 +82,7 @@ export default function DriveRoleEditor({ roles, selectedRole, companyName, onSe
       {removed && <p className="mb-6 rounded-lg bg-warning/10 p-4 text-[14px] leading-5">Removed from new applications. Restore this role to reopen it.</p>}
       {role.finalizedStages?.includes("applied") && <p className="mb-6 rounded-lg bg-warning/10 p-4 text-[14px] leading-5">The application round is finalized. Undo its published result to accept more applications.</p>}
       <fieldset disabled={busy} className="min-w-0">
-        <DetailPanel id="role-editor" name="details" tab={tab} className="space-y-5">
+        <DetailPanel id="role-editor" name="details" tab={tab} className="space-y-3">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Role title" field="title" maxLength={200} invalid={invalid("title")} value={role.title} onChange={title => onChange({ title })} placeholder="e.g. Software Engineer" />
             <Field label="Location" field="location" maxLength={200} invalid={invalid("location")} value={role.location} onChange={location => onChange({ location })} placeholder="Bengaluru / Remote" />
@@ -101,7 +101,7 @@ export default function DriveRoleEditor({ roles, selectedRole, companyName, onSe
             <Field label="Graduating years" field="years" invalid={invalid("years")} value={role.eligibility.years} onChange={v => eligibility("years", v)} placeholder="Any, or 2027, 2028" /></div>
             <p className="mt-3 text-[13px] leading-5 text-muted-foreground">Leave a field empty for no limit. Marks cutoffs apply to the student’s own entry qualification.</p></div>
           <Field label="Entry qualification" field="educationRequirement" className="sm:max-w-md" value={role.eligibility.educationRequirement} onChange={v => eligibility("educationRequirement", v)} options={[["TWELFTH_OR_DIPLOMA", "12th or diploma (lateral entry)"], ["TWELFTH_ONLY", "12th only"], ["DIPLOMA_ONLY", "Diploma only"], ["UNSPECIFIED", "Diploma eligibility not specified"]]} />
-          <div className="space-y-5 border-t border-border pt-6">
+          <div className="space-y-3 border-t border-border pt-4">
             <CheckRow label="Resume required" hint="Students need an uploaded resume before they can apply." checked={role.resumeRequired} onChange={resumeRequired => onChange({ resumeRequired })} />
             <CheckRow label="Allow active backlogs" hint="Set how many subjects a student may still have to clear." checked={role.eligibility.allowActiveBacklogs} onChange={value => eligibility("allowActiveBacklogs", value)} />
             {role.eligibility.allowActiveBacklogs && <Field label="Active backlog limit" field="maxActiveBacklogs" type="number" min="0" max="100" className="ml-7 w-48" invalid={invalid("maxActiveBacklogs")} value={role.eligibility.maxActiveBacklogs} onChange={v => eligibility("maxActiveBacklogs", v)} />}
@@ -112,7 +112,7 @@ export default function DriveRoleEditor({ roles, selectedRole, companyName, onSe
         <DetailPanel id="role-editor" name="documents" tab={tab}>{documents}</DetailPanel>
       </fieldset>
     </div>
-    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-8">
+    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-2.5 sm:px-8">
       {confirmRemove ? <div className="flex flex-wrap items-center gap-1.5"><span className="mr-2 text-[14px]">{role._id ? "Remove from new applications? History is kept." : "Delete this unsaved role?"}</span><button type="button" className={cn(secondaryButton, "text-destructive")} onClick={() => { onRemove(); setConfirmRemove(false); }}>Remove</button><button type="button" className={secondaryButton} onClick={() => setConfirmRemove(false)}>Keep</button></div>
         : <button type="button" className={cn("rounded text-[14px] underline-offset-4 hover:underline disabled:opacity-40", focusRing, !removed && "text-destructive")} disabled={busy} onClick={removed ? onRestore : () => setConfirmRemove(true)}>{removed ? "Restore role" : "Remove role"}</button>}
       <div className="ml-auto flex items-center gap-4"><span className="text-[13px] text-muted-foreground max-sm:hidden">{dirty ? "Save the drive to keep these changes" : "Changes saved"}</span><button type="button" className={primaryButton} disabled={busy} onClick={onDone}>Done</button></div>

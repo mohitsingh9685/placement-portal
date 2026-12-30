@@ -40,6 +40,8 @@ try {
   await setupStage5(mongoose.connection, { apply: true });
   const { setupStage6 } = await import("../migrations/stage6.js");
   await setupStage6(mongoose.connection, { apply: true });
+  const { setupStage7 } = await import("../migrations/stage7.js");
+  await setupStage7(mongoose.connection, { apply: true });
   const { default: Admin } = await import("../models/Admin.js");
   const { bootstrapSuperAdmin } = await import("../services/adminManagementService.js");
   await bootstrapSuperAdmin(fixture.admin.email, { apply: true });

@@ -12,7 +12,7 @@ import { primaryButton, secondaryButton } from "./styles.js";
 
 const tabs = [{ key: "role", label: "Role" }, { key: "eligibility", label: "Eligibility" }, { key: "rounds", label: "Rounds & documents" }];
 const heading = "text-[14px] leading-5 text-muted-foreground";
-const Facts = ({ items }) => <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">{items.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[12px] leading-5 text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-[15px] leading-6">{value}</dd></div>)}</dl>;
+const Facts = ({ items }) => <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{items.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[12px] leading-5 text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-[15px] leading-6">{value}</dd></div>)}</dl>;
 
 function RoleRequirements({ role, report, guest }) {
   const criteria = role.eligibility || {};
@@ -29,7 +29,7 @@ function RoleRequirements({ role, report, guest }) {
   const met = report?.checks.filter(check => check.passed).length;
   return <div className="space-y-9">
     {!guest && report && <section><h3 className={heading}>Your eligibility</h3><p className="mt-2 text-[24px] leading-tight tracking-[-0.02em]">{met === report.checks.length ? "You meet every requirement" : `You meet ${met} of ${report.checks.length} requirements`}</p>
-      <ul className="mt-5 divide-y divide-border">{[...report.checks].sort((a, b) => Number(a.passed) - Number(b.passed)).map(check => <li key={check.label} className="flex gap-3 py-3 text-[14px] leading-5">{check.passed ? <CheckCircle weight="fill" aria-hidden="true" className="h-5 w-5 shrink-0 text-success" /> : <WarningCircle weight="fill" aria-hidden="true" className="h-5 w-5 shrink-0 text-warning" />}<div className="min-w-0"><span className="sr-only">{check.passed ? "Met: " : "Not met: "}</span>{check.label}{!check.passed && <p className="mt-0.5 text-[13px] text-muted-foreground">{check.message}</p>}</div></li>)}</ul></section>}
+      <ul className="mt-3 divide-y divide-border">{[...report.checks].sort((a, b) => Number(a.passed) - Number(b.passed)).map(check => <li key={check.label} className="flex gap-3 py-3 text-[14px] leading-5">{check.passed ? <CheckCircle weight="fill" aria-hidden="true" className="h-5 w-5 shrink-0 text-success" /> : <WarningCircle weight="fill" aria-hidden="true" className="h-5 w-5 shrink-0 text-warning" />}<div className="min-w-0"><span className="sr-only">{check.passed ? "Met: " : "Not met: "}</span>{check.label}{!check.passed && <p className="mt-0.5 text-[13px] text-muted-foreground">{check.message}</p>}</div></li>)}</ul></section>}
     <section><h3 className={heading}>What this role asks for</h3><div className="mt-4"><Facts items={fields} /></div></section>
   </div>;
 }
@@ -43,7 +43,7 @@ export default function StudentRoleDialog({ company, role, report, eligibility, 
   return <DetailDrawer labelledBy={`${id}-title`} busy={busy} onClose={onClose} closeLabel="Close role details" kicker={company.companyName} title={reviewing ? "Check your details" : role.title} detail={reviewing ? `Applying for ${role.title}` : [role.jobType, role.location].filter(Boolean).join(" · ")}>
     {!reviewing && <DetailTabs id={id} label="Role information" tabs={tabs} tab={tab} disabled={busy} onChange={setTab} />}
     <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-3 sm:px-8">
-      {reviewing ? <section aria-label="Review application" className="space-y-5"><ApplicationSnapshot snapshot={preview.profile} /><p className="text-[13px] leading-5 text-muted-foreground">This is what the recruiter will see. Changing your profile later won’t change this application.</p></section> : <>
+      {reviewing ? <section aria-label="Review application" className="space-y-3"><ApplicationSnapshot snapshot={preview.profile} /><p className="text-[13px] leading-5 text-muted-foreground">This is what the recruiter will see. Changing your profile later won’t change this application.</p></section> : <>
         <DetailPanel id={id} name="role" tab={tab} className="space-y-9">
           <section><h3 className={heading}>Compensation</h3><p className="mt-2 whitespace-pre-wrap break-words text-[24px] leading-[1.3] tracking-[-0.02em]">{formatCompensation(role)}</p></section>
           <section><h3 className={heading}>About the role</h3><p className="mt-3 whitespace-pre-wrap break-words text-[16px] font-light leading-7">{role.description || "No description provided."}</p></section>
@@ -58,7 +58,7 @@ export default function StudentRoleDialog({ company, role, report, eligibility, 
       </>}
     </div>
 
-    <footer className="shrink-0 space-y-4 border-t border-border px-5 py-5 sm:px-8">
+    <footer className="shrink-0 space-y-4 border-t border-border px-5 py-3 sm:px-8">
       {error && <p role="alert" className="text-[14px] text-destructive">{error}</p>}
       {application ? <div role="status" className="flex flex-wrap items-center justify-between gap-3 text-[14px]"><p className="flex items-center gap-2.5"><CheckCircle weight="fill" className="h-5 w-5 text-success" />{guest ? "Demo application saved" : "Applied"} for {applicationTitle}</p><Link to="/applications" className={secondaryButton}>Track application</Link></div> : reviewing ? <>
         <label className="flex cursor-pointer items-start gap-3 text-[14px] leading-5"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => onConfirm(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />I’ve checked my details and want to apply for this role.</label>

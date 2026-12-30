@@ -1,6 +1,6 @@
 # API reference
 
-The Express API exposes 65 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
+The Express API exposes 87 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
 
 For business rules, read [Workflows](WORKFLOWS.md). See [Getting started](GETTING_STARTED.md) for running the API and [Security](SECURITY.md) for deployment controls.
 
@@ -170,7 +170,7 @@ Export `format` defaults to `xlsx`; `stageKey` requires `roleId`. Select distinc
 
 Offer `action` is `ISSUE`, `ACCEPT`, `JOIN`, `DECLINE`, or `REVOKE`; issuing requires `compensationDetails`. Policy `placedOn` is `ACCEPTED` or `JOINED`; `furtherApplications` is `ALLOW`, `BLOCK`, or `DREAM_ONLY`. See [offer transitions](WORKFLOWS.md#offers-and-placement-policy) before integrating writes.
 
-### Placement reports — 4
+### Placement reports — 5
 
 Prefix: `/api/reports`. All require `reports.view` and return `Cache-Control: no-store`. Source: [reportRoutes.js](../backend/routes/reportRoutes.js).
 
@@ -180,6 +180,7 @@ Prefix: `/api/reports`. All require `reports.view` and return `Cache-Control: no
 | GET | `/options` | `{ courses, branches, years }` from registered profiles |
 | GET | `/students` | Paginated `{ students, total, page, limit, pages }` |
 | GET | `/groups` | Paginated `{ groups, total, page, limit, pages }` for branch, year or company |
+| GET | `/activity` | `{ days: [{ date, applications, offers }] }` for the last 30 India-time days, and `months: [{ month, applications, offers }]` for the last 7; accepts the cohort filters |
 
 ### Notifications and saved drives — 5
 
@@ -194,6 +195,39 @@ Prefix: `/api/student`. All require Student and operate only on that student's d
 | DELETE | `/saved/:companyId` | Removes own saved record and its deadline reminders; `{ success }` |
 
 Use the inbox response's `asOf` as `before` when marking all displayed notifications read, so later arrivals remain unread. Inbox retrieval also prepares or removes deadline reminders; it is not a purely passive database read.
+
+### Student queries, calendar and notices — 8
+
+Prefix: `/api/student`. All require Student and return only that student's queries, and only the events and notices addressed to them. Source: [studentExperienceRoutes.js](../backend/routes/studentExperienceRoutes.js).
+
+| Method | Path | Input / result |
+| --- | --- | --- |
+| GET | `/queries` | `page`, `limit`, `status` (`ACTIVE`/`CLOSED`); `{ queries, counts, total, page, pages, limit }` |
+| POST | `/queries` | `{ category, subject, message, company? }`; 201 with the query |
+| GET | `/queries/:queryId` | Query with its conversation and `editable` |
+| PUT | `/queries/:queryId` | Same fields plus `revision`; only while open and never answered |
+| DELETE | `/queries/:queryId` | Deletes the student's own query; `{ success }` |
+| POST | `/queries/:queryId/replies` | `{ revision, message }`; a reply to a solved query reopens it, a rejected one stays closed |
+| GET | `/calendar` | `from`, `to` (up to 100 days); `{ items, from, to }`, events plus published drive deadlines |
+| GET | `/notices` | Paginated `{ notices, total, … }`, unexpired, pinned first |
+
+### Queries, events and notices for staff — 13
+
+Prefix: `/api/admin`. Query routes require `queries.manage`. Any active admin can read the calendar and notices; changing them requires `updates.manage`. Source: [adminSupportRoutes.js](../backend/routes/adminSupportRoutes.js).
+
+| Method | Path | Input / result |
+| --- | --- | --- |
+| GET | `/queries` | `page`, `limit`, `search`, `status`, `category`, `assignee` (`ME`, `NONE` or an admin ID); adds `assignedToMe` and `unassigned` |
+| GET | `/query-handlers` | `{ admins }` who can be assigned |
+| GET | `/queries/:queryId` | Query, student details and full conversation, private notes included |
+| POST | `/queries/:queryId/responses` | `{ revision, action, message }`; action is `REPLY`, `RESOLVE`, `REJECT`, `REOPEN` or `NOTE` |
+| PUT | `/queries/:queryId/assignee` | `{ revision, assignee, note }`; `assignee: null` unassigns |
+| GET | `/calendar` | As for students, with every event, deadlines of all drives that are not closed, audience and revision |
+| POST, PUT, DELETE | `/events`, `/events/:eventId` | `{ title, type, startsAt, endsAt, venue, link, details, company, applicantsOnly, audience }`; PUT adds `revision` |
+| GET | `/notices` | Every notice, ended ones included |
+| POST, PUT, DELETE | `/notices`, `/notices/:noticeId` | `{ title, body, link, pinned, audience, expiresAt }`; PUT adds `revision` |
+
+`audience` is `{ courses, branches, years }`; an empty list means everyone.
 
 ### File uploads and viewing — 8
 

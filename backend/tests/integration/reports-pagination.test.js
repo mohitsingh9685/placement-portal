@@ -50,6 +50,20 @@ test("reports count unique placed students, current offer states, incomplete pro
   const filtered = await get("/api/reports/overview?course=MBA&branch=FINANCE&passingYear=2028"); assert.equal(filtered.students, 1); assert.equal(filtered.placed, 1); assert.equal(filtered.recordedOffers, 1);
   const empty = await get("/api/reports/overview?passingYear=2099"); assert.equal(empty.students, 0); assert.equal(empty.placementRate, 0); assert.equal(empty.recordedOffers, 0);
 });
+test("activity counts applications by day and month in India time, for the chosen cohort", async () => {
+  // 20:00 UTC on the last day of a month is already the next month in India.
+  const [year, month] = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).split("-").map(Number), key = back => new Date(Date.UTC(year, month - 1 - back, 1)).toISOString().slice(0, 7);
+  const dates = [new Date(), new Date(Date.UTC(year, month - 3, 0, 20)), new Date(Date.UTC(year, month - 10, 5))];
+  const saved = await Application.find().sort({ _id: 1 }).limit(3).select("appliedAt").lean();
+  await Application.collection.updateMany({}, { $unset: { appliedAt: "" } });
+  await Promise.all(saved.map(({ _id }, index) => Application.collection.updateOne({ _id }, { $set: { appliedAt: dates[index] } })));
+  const { days, months } = await get("/api/reports/activity");
+  assert.equal(days.length, 30); assert.equal(days.at(-1).applications, 1);
+  assert.deepEqual(months.map(item => item.month), [6, 5, 4, 3, 2, 1, 0].map(key));
+  assert.deepEqual(months.map(item => item.applications), [0, 0, 0, 0, 1, 0, 1]);
+  const empty = await get("/api/reports/activity?passingYear=2099");
+  assert.ok(empty.months.every(month => month.applications === 0 && month.offers === 0));
+});
 test("academic and report options exclude retired branches without changing saved students or report totals", async () => {
   const catalog = await get("/api/academics", null);
   assert.deepEqual(catalog.programs.find(p => p.course === "B.Tech").branches, ["CSE", "IT", "ECE", "MECHANICAL", "EEE"]);

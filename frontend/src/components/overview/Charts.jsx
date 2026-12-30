@@ -33,7 +33,7 @@ export function SegmentBar({ total, segments, rest, label }) {
     {segments.filter(part => part.value > 0).map((part, index) => <span key={part.label} style={{ flexGrow: part.value, animationDelay: `${index * 90}ms` }} className="group relative h-full min-w-[6px] basis-0">
       <span className={cn("grow-x block h-full", fills[part.tone])} style={{ animationDelay: `${index * 90}ms` }} /><Tip>{part.label}: {part.value.toLocaleString("en-IN")}</Tip>
     </span>)}
-    {used > 0 && left > 0 && <span className="h-[37px] w-px shrink-0 bg-brand" />}
+    {used > 0 && left > 0 && <span className="h-full w-px shrink-0 bg-foreground" />}
     {(left > 0 || total === 0) && <span style={{ flexGrow: left || 1 }} className="group relative flex h-full min-w-[6px] basis-0 items-end">
       <span className="ticks block h-[19px] w-full text-tick" /><Tip>{total === 0 ? "Nothing to show yet" : `${rest}: ${left.toLocaleString("en-IN")}`}</Tip>
     </span>}
@@ -66,15 +66,16 @@ export function Gauge({ value, steps, label, children }) {
 }
 
 // A bar chart drawn as bundles of fine lines. Each item's height is its real value.
-export function TickColumns({ items, max, label, height = 96, marker, dense = true, showLabels = true, showValues = false }) {
+// `fill` takes the panel's spare height instead of a fixed one.
+export function TickColumns({ items, max, label, height = 96, marker, dense = true, showLabels = true, showValues = false, fill = false }) {
   const top = max ?? Math.max(1, ...items.map(item => item.value));
-  return <div role="group" aria-label={label} className={cn("flex w-full items-end", items.length > 24 ? "gap-[2px]" : "gap-[5px]")}>
-    {items.map((item, index) => <div key={item.id} tabIndex={0} aria-label={item.tip} className="group relative min-w-0 flex-1 outline-none">
-      <Tip className={cn(index === 0 && items.length > 3 && "left-0 translate-x-0", index === items.length - 1 && items.length > 3 && "left-auto right-0 translate-x-0")}>{item.tip}</Tip>
-      <div className="relative flex flex-col justify-end" style={{ height: height + (showValues ? 22 : 0) }}>
+  return <div role="group" aria-label={label} className={cn("flex w-full", fill ? "min-h-[110px] flex-1 lg:min-h-[60px] items-stretch" : "items-end", items.length > 24 ? "gap-[2px]" : "gap-[5px]")}>
+    {items.map((item, index) => <div key={item.id} tabIndex={0} aria-label={item.tip} className={cn("group relative min-w-0 flex-1 outline-none", fill && "flex flex-col")}>
+      <Tip className={cn(items.length > 3 && index / items.length < 0.25 && "left-0 translate-x-0", items.length > 3 && (index + 1) / items.length > 0.75 && "left-auto right-0 translate-x-0")}>{item.tip}</Tip>
+      <div className={cn("relative flex flex-col justify-end", fill && "min-h-0 flex-1")} style={fill ? undefined : { height: height + (showValues ? 22 : 0) }}>
         {showValues && <p aria-hidden="true" className="mb-1.5 text-[13px] leading-4">{item.value.toLocaleString("en-IN")}</p>}
         <span className={cn("absolute inset-x-0 bottom-0 h-[6px] text-tick", dense ? "ticks-dense" : "ticks")} />
-        <span style={{ height: Math.max(item.value > 0 ? 6 : 0, item.value / top * height), animationDelay: `${index * 25}ms` }} className={cn("grow-y relative block w-full shrink-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-70", dense ? "ticks-dense" : "ticks", item.tone === "brand" ? "text-brand" : item.tone === "ink" ? "text-foreground" : "text-tick")}>
+        <span style={{ height: fill ? `calc((100% - ${showValues ? 22 : 0}px) * ${item.value / top})` : Math.max(item.value > 0 ? 6 : 0, item.value / top * height), minHeight: item.value > 0 ? 6 : 0, animationDelay: `${index * 25}ms` }} className={cn("grow-y relative block w-full shrink-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-70", dense ? "ticks-dense" : "ticks", item.tone === "brand" ? "text-brand" : item.tone === "ink" ? "text-foreground" : "text-tick")}>
           {item.part > 0 && <span style={{ height: `${item.part / item.value * 100}%` }} className={cn("absolute inset-x-0 bottom-0 bg-card text-foreground", dense ? "ticks-dense" : "ticks")} />}
         </span>
         {marker === index && <span aria-hidden="true" className="absolute -left-[3px] bottom-0 w-[2px] bg-brand" style={{ height: height + 10 }} />}

@@ -20,7 +20,7 @@ export default function OfferActions({ application, onUpdated, onBusyChange }) {
   const chosen = actions.find(([key]) => key === action)?.[1];
   return <section><h3 className="text-[14px] leading-5 text-muted-foreground">{offer ? "Update the offer" : "Offer"}</h3>
     <div className="mt-3 flex flex-wrap gap-1.5">{actions.map(([key, name]) => <button key={key} type="button" aria-pressed={action === key} disabled={busy} className={cn(action === key ? primaryButton : secondaryButton, key === "REVOKE" && action !== key && "text-destructive")} onClick={() => { setAction(key); setError(""); }}>{name}</button>)}</div>
-    {action && <form onSubmit={submit} className="mt-6"><fieldset disabled={busy} className="space-y-4">
+    {action && <form onSubmit={submit} className="mt-4"><fieldset disabled={busy} className="space-y-4">
       {action === "ISSUE" && <><label className={label}>Offer compensation details<textarea required maxLength={2000} rows={3} className={cn(field, "mt-1.5")} value={details} onChange={e => setDetails(e.target.value)} placeholder="e.g. 6 LPA fixed + joining bonus" /></label><label className={label}>Offer reference (optional)<input className={cn(field, "mt-1.5")} maxLength={500} value={reference} onChange={e => setReference(e.target.value)} placeholder="Recruiter reference or offer date" /></label></>}
       <label className={label}>Note to student<textarea required minLength={3} maxLength={1000} rows={3} className={cn(field, "mt-1.5")} value={reason} onChange={e => setReason(e.target.value)} placeholder="Record the recruiter's or student's confirmation." /></label>
       <p className="text-[13px] leading-5 text-muted-foreground">Record this after receiving confirmation. It appears in the student's timeline.</p>

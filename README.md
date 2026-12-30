@@ -1,4 +1,4 @@
-# Placement Portal
+# Placemint
 
 A college placement system for students, placement staff and Super Admins. It
 manages approved student access, company drives, role eligibility, applications,

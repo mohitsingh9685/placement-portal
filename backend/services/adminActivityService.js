@@ -55,6 +55,17 @@ export function describeAdminActivity(log, context = {}) {
     case "APPLICATION_STATUS_UPDATED": return `Updated ${student}'s application${details.status ? ` to ${statusLabel(details.status)}` : ""}`;
     case "APPLICATION_REQUEST_REVIEWED": return `${details.decision === "APPROVED" ? "Approved" : "Declined"} ${student}'s ${details.kind === "WITHDRAWAL" ? "withdrawal" : "correction"} request`;
     case "OFFER_UPDATED": return `${label(details.title) || "Updated offer"} · ${student}`;
+    case "QUERY_ANSWERED": return `Replied to ${student} · ${label(details.subject)}`;
+    case "QUERY_RESOLVED": return `Solved a query from ${student} · ${label(details.subject)}`;
+    case "QUERY_REJECTED": return `Declined a query from ${student} · ${label(details.subject)}`;
+    case "QUERY_REOPENED": return `Reopened a query from ${student} · ${label(details.subject)}`;
+    case "QUERY_ASSIGNED": return `${details.assigneeName ? `Assigned a query to ${details.assigneeName}` : "Unassigned a query"} · ${label(details.subject)}`;
+    case "NOTICE_POSTED": return `Posted a notice · ${label(details.title)}`;
+    case "NOTICE_UPDATED": return `Updated a notice · ${label(details.title)}`;
+    case "NOTICE_DELETED": return `Deleted a notice · ${label(details.title)}`;
+    case "EVENT_ADDED": return `Scheduled ${label(details.title)}`;
+    case "EVENT_UPDATED": return `Updated ${label(details.title)}`;
+    case "EVENT_DELETED": return `Cancelled ${label(details.title)}`;
     case "PLACEMENT_POLICY_UPDATED": return "Updated placement rules";
     default: return "Completed an administrative action";
   }

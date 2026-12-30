@@ -16,6 +16,7 @@ import { filterInput, page as pageLayout, primaryButton, secondaryButton } from 
 import { Skeleton } from "../components/ui/skeleton.jsx";
 import useAcademicPrograms from "../hooks/useAcademicPrograms.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
+import useFitRows from "../hooks/useFitRows.js";
 import usePagedQuery from "../hooks/usePagedQuery.js";
 import useAuth from "../auth/useAuth.js";
 import { cn } from "@/lib/utils";
@@ -23,16 +24,15 @@ import { branchLabel } from "../utils/academics.js";
 import { initials, plural } from "../utils/overview.js";
 import { hasPermission } from "../utils/permissions.js";
 
-const pageSize = 12;
 const label = "text-[12px] leading-5 text-muted-foreground lg:sr-only";
 const columns = "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_72px_64px_minmax(0,0.8fr)_84px_92px]", viewColumns = "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_72px_64px_minmax(0,0.8fr)_84px]";
 
 function StudentRow({ entry, canManage, busy, onOpen, onToggle }) {
   const student = entry.student, name = student?.name || entry.name, disabled = entry.isActive === false;
-  return <li className={cn("group relative grid grid-cols-2 items-start gap-x-4 gap-y-3 rounded-xl bg-card px-5 py-4 lg:items-center lg:gap-x-6", canManage ? columns : viewColumns)}>
+  return <li className={cn("group relative grid grid-cols-2 items-start gap-x-4 gap-y-3 px-4 py-3 transition-colors hover:bg-muted/60 lg:py-1.5 lg:items-center lg:gap-x-6", canManage ? columns : viewColumns)}>
     <div className="col-span-2 flex min-w-0 items-center gap-4 lg:col-span-1">
-      <span aria-hidden="true" className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted text-[14px]", !student && "text-muted-foreground")}>{initials(name || entry.email)}</span>
-      <div className="min-w-0 flex-1"><h2 className="truncate text-[16px] font-normal leading-6">{student ? <button type="button" aria-label={`View ${name || entry.email} details`} aria-haspopup="dialog" title={name || entry.email} onClick={onOpen} className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-ring">{name || entry.email}</button> : <span title={name || entry.email}>{name || entry.email}</span>}</h2>{name && <p title={entry.email} className="truncate text-[13px] leading-5 text-muted-foreground">{entry.email}</p>}</div>
+      <span aria-hidden="true" className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-[14px]", !student && "text-muted-foreground")}>{initials(name || entry.email)}</span>
+      <div className="min-w-0 flex-1"><h2 className="truncate text-[14px] font-normal leading-5">{student ? <button type="button" aria-label={`View ${name || entry.email} details`} aria-haspopup="dialog" title={name || entry.email} onClick={onOpen} className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-ring">{name || entry.email}</button> : <span title={name || entry.email}>{name || entry.email}</span>}</h2>{name && <p title={entry.email} className="truncate text-[13px] leading-5 text-muted-foreground">{entry.email}</p>}</div>
     </div>
     <dl className="contents">
       <div className="min-w-0"><dt className={label}>Course and branch</dt><dd className="truncate text-[14px] leading-5">{student ? [student.course, student.branch && branchLabel(student.branch)].filter(Boolean).join(" · ") || "—" : entry.branch ? branchLabel(entry.branch) : "—"}</dd></div>
@@ -55,7 +55,7 @@ export default function AdminStudents() {
   const [selected, setSelected] = useState(null), adding = canManage && params.get("add") === "1";
   const setAdding = value => setParams(value ? { add: "1" } : {}, { replace: true });
   const term = useDebouncedValue(search), classOf = useDebouncedValue(year);
-  const list = usePagedQuery("/admin/roster", { page, limit: pageSize, search: term, passingYear: /^\d{4}$/.test(classOf) ? classOf : "", branch, active });
+  const pageSize = useFitRows(47, 240, 12), list = usePagedQuery("/admin/roster", { page, limit: pageSize, search: term, passingYear: /^\d{4}$/.test(classOf) ? classOf : "", branch, active });
   const data = list.data, loading = list.loading || search !== term || year !== classOf;
   const branches = [...new Set(programs.flatMap(program => program.branches))], changed = Boolean(search || year || branch || active);
   const filter = setter => value => { setter(value); setPage(1); };
@@ -83,14 +83,14 @@ export default function AdminStudents() {
         <input aria-label="Graduating year" inputMode="numeric" maxLength={4} value={year} onChange={event => filter(setYear)(event.target.value.replace(/\D/g, ""))} placeholder="Graduating year" className={cn(filterInput, "lg:w-36")} />
         <FilterSelect label="Branch" value={branch} options={[["", "All branches"], ...branches.map(value => [value, branchLabel(value)])]} onChange={filter(setBranch)} className="w-full lg:w-auto" />
       </FilterBar>
-      {(list.error || actionError || programError) && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{actionError || list.error || programError}<button type="button" onClick={() => { setActionError(""); list.refresh(); if (programError) retryPrograms(); }} className="ml-3 underline">Refresh</button></p>}
+      {(list.error || actionError || programError) && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 px-4 py-2.5 text-[14px] text-destructive">{actionError || list.error || programError}<button type="button" onClick={() => { setActionError(""); list.refresh(); if (programError) retryPrograms(); }} className="ml-3 underline">Refresh</button></p>}
       {notice && <Notice onDismiss={() => setNotice("")}>{notice}</Notice>}
 
-      {(loading || data?.entries.length > 0) && <div aria-hidden="true" className={cn("hidden gap-x-6 px-5 pb-2 pt-4 text-[12px] text-muted-foreground lg:grid", canManage ? columns : viewColumns)}><span>Student</span><span>Course and branch</span><span>Class of</span><span>CGPA</span><span>Profile</span><span>Access</span></div>}
-      <section aria-label="Student list" aria-busy={loading}>
-        {loading ? <div role="status" className="grid gap-1.5"><span className="sr-only">Loading students…</span>{Array.from({ length: 8 }, (_, index) => <div key={index} className="flex items-center gap-4 rounded-xl bg-card px-5 py-4"><Skeleton className="h-12 w-12 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-36" /></div></div>)}</div>
-          : data?.entries.length > 0 ? <ul className="grid gap-1.5">{data.entries.map(entry => <StudentRow key={entry._id} entry={entry} canManage={canManage} busy={busy} onOpen={() => setSelected(entry)} onToggle={() => update(entry)} />)}</ul>
-            : !list.error && <div className="rounded-xl bg-card px-6 py-20 text-center"><h2 className="text-[24px] font-normal tracking-[-0.02em]">{changed ? "No students match these filters" : "No students yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try removing a filter or two." : "Add college emails so students can sign in."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show all students</button>}</div>}
+      {(loading || data?.entries.length > 0) && <div aria-hidden="true" className={cn("hidden shrink-0 gap-x-6 px-4 pb-1 pt-2 text-[12px] text-muted-foreground lg:grid", canManage ? columns : viewColumns)}><span>Student</span><span>Course and branch</span><span>Class of</span><span>CGPA</span><span>Profile</span><span>Access</span></div>}
+      <section aria-label="Student list" className="fill rounded-xl bg-card" aria-busy={loading}>
+        {loading ? <div role="status" className="grid gap-1.5"><span className="sr-only">Loading students…</span>{Array.from({ length: 8 }, (_, index) => <div key={index} className="flex items-center gap-4 px-4 py-2.5"><Skeleton className="h-9 w-9 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-36" /></div></div>)}</div>
+          : data?.entries.length > 0 ? <ul className="divide-y divide-border">{data.entries.map(entry => <StudentRow key={entry._id} entry={entry} canManage={canManage} busy={busy} onOpen={() => setSelected(entry)} onToggle={() => update(entry)} />)}</ul>
+            : !list.error && <div className="px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No students match these filters" : "No students yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try removing a filter or two." : "Add college emails so students can sign in."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show all students</button>}</div>}
       </section>
       {!loading && (data?.pages || 1) > 1 && <Pagination data={{ ...data, limit: pageSize }} page={page} onPage={next => { setPage(next); window.scrollTo({ top: 0 }); }} loading={Boolean(list.error)} label="students" />}
     </main>

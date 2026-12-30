@@ -8,9 +8,15 @@ import Drive from "../models/Drive.js";
 import Company from "../models/Company.js";
 import Application from "../models/Application.js";
 import ApiError from "../utils/ApiError.js";
+import { audienceFilter } from "./audienceService.js";
 
+const idFor = key => createHash("sha256").update(key).digest("hex");
+export async function notifyMany(recipients, { key, ...fields }, session = null) {
+  if (!recipients.length) return;
+  await Notification.bulkWrite(recipients.map(recipient => ({ updateOne: { filter: { _id: idFor(`${key}:${recipient}`) }, update: { $setOnInsert: { ...fields, recipient, createdAt: new Date() } }, upsert: true } })), { session });
+}
 export async function notify({ key, ...fields }, session = null) {
-  const _id = createHash("sha256").update(key).digest("hex");
+  const _id = idFor(key);
   try { await Notification.updateOne({ _id }, { $setOnInsert: { ...fields, createdAt: new Date() } }, { upsert: true, session }); }
   catch (error) { if (session || error.code !== 11000) throw error; }
   return _id;
@@ -20,6 +26,7 @@ const audience = (student, now = new Date()) => ({
   $and: [
     { $or: [{ recipient: student._id }, { recipient: null, createdAt: { $gte: student.createdAt || new Date(0) } }] },
     { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
+    audienceFilter(student),
   ],
 });
 
@@ -47,7 +54,7 @@ export async function inbox(student, { page = 1, limit = 20, kind = "ALL", read 
     { $match: { ...audience(student, now), createdAt: { $lte: asOf } } },
     { $lookup: { from: "notificationreads", let: { receipt: { $concat: [String(student._id), ":", "$_id"] } }, pipeline: [{ $match: { $expr: { $eq: ["$_id", "$$receipt"] } } }], as: "receipts" } },
     { $addFields: { read: { $gt: [{ $size: "$receipts" }, 0] } } },
-    { $project: { receipts: 0, recipient: 0 } },
+    { $project: { receipts: 0, recipient: 0, audience: 0 } },
     { $facet: {
       items: [{ $match: selected }, { $sort: { createdAt: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit }],
       total: [{ $match: selected }, { $count: "count" }],

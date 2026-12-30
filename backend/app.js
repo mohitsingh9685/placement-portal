@@ -7,6 +7,7 @@ import compression from "compression";
 import recruitmentRoutes from "./routes/recruitmentRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import rosterRoutes from "./routes/rosterRoutes.js";
+import adminSupportRoutes from "./routes/adminSupportRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import companyRoutes from "./routes/companyRoutes.js";
@@ -37,6 +38,7 @@ export function createApp({ rateLimit = true } = {}) {
   app.use("/api/auth", authRoutes);
   app.use("/api/admin/roster", rosterRoutes);
   app.use("/api/admin/accounts", adminRoutes);
+  app.use("/api/admin", adminSupportRoutes);
   app.use("/api/company", companyRoutes);
   app.use("/api/recruitment", recruitmentRoutes);
   app.use("/api/reports", reportRoutes);

@@ -32,6 +32,18 @@ export async function reportOverview(rawQuery) {
   ]);
   return { ...formatGroup(students[0] || { students: 0, placed: 0, incompleteProfiles: 0 }), ...(offers[0] || { applications: 0, recordedOffers: 0, activeOffers: 0, issued: 0, accepted: 0, joined: 0, declined: 0, revoked: 0 }), asOf: new Date() };
 }
+// Applications and offers in India time: each of the last 30 days, and each of the last 7 months.
+export async function reportActivity(rawQuery) {
+  const query = reportSchema.parse(rawQuery), DAY = 86400000, zone = "Asia/Kolkata";
+  const dayOf = date => date.toLocaleDateString("en-CA", { timeZone: zone }), today = dayOf(new Date());
+  const days = Array.from({ length: 30 }, (_, index) => dayOf(new Date(Date.now() - (29 - index) * DAY)));
+  const [year, month] = today.split("-").map(Number);
+  const months = Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(year, month - 7 + index, 1)).toISOString().slice(0, 7)), since = new Date(`${months[0]}-01T00:00:00+05:30`);
+  const perDay = field => Application.aggregate([{ $match: { [field]: { $gte: since } } }, ...cohortApplications(query), { $group: { _id: { $dateToString: { date: `$${field}`, format: "%Y-%m-%d", timezone: zone } }, count: { $sum: 1 } } }]);
+  const [applications, offers] = await Promise.all(["appliedAt", "offer.issuedAt"].map(perDay));
+  const total = (rows, prefix) => rows.reduce((sum, row) => row._id.startsWith(prefix) ? sum + row.count : sum, 0);
+  return { days: days.map(date => ({ date, applications: total(applications, date), offers: total(offers, date) })), months: months.map(key => ({ month: key, applications: total(applications, key), offers: total(offers, key) })) };
+}
 export async function reportOptions() {
   const [result] = await Student.aggregate([{ $match: { role: "student" } }, { $group: { _id: null, courses: { $addToSet: "$course" }, branches: { $addToSet: "$branch" }, years: { $addToSet: "$passingYear" } } }]);
   return { courses: (result?.courses || []).filter(Boolean).sort(), branches: (result?.branches || []).filter(branch => branch && validBranch(branch)).sort(), years: (result?.years || []).filter(Number.isFinite).sort((a, b) => b - a) };
