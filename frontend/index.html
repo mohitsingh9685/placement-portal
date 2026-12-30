@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <title>MAIT Placement Portal</title>
+    <script>
+      // Apply the saved theme before first paint so dark mode never flashes white.
+      try { if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark"); } catch (e) { /* storage blocked */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

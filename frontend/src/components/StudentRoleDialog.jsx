@@ -6,11 +6,13 @@ import { academicDescription } from "../utils/academics.js";
 import { formatCompensation } from "../utils/compensation.js";
 import { educationRequirement, educationRequirementLabel } from "../utils/education.js";
 import { formatPortalDate } from "../utils/studentExperience.js";
-import StudentDetailDialog from "./StudentDetailDialog.jsx";
+import DetailDrawer, { DetailPanel, DetailTabs } from "./DetailDrawer.jsx";
+import { CheckCircle, WarningCircle } from "./icons.js";
+import { primaryButton, secondaryButton } from "./styles.js";
 
-const primaryButton = "rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
-const secondaryButton = "rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-white/5 disabled:opacity-40";
-const tabs = ["Role details", "Eligibility", "Rounds & documents"];
+const tabs = [{ key: "role", label: "Role" }, { key: "eligibility", label: "Eligibility" }, { key: "rounds", label: "Rounds & documents" }];
+const heading = "text-[14px] leading-5 text-muted-foreground";
+const Facts = ({ items }) => <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">{items.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[12px] leading-5 text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-[15px] leading-6">{value}</dd></div>)}</dl>;
 
 function RoleRequirements({ role, report, guest }) {
   const criteria = role.eligibility || {};
@@ -24,59 +26,44 @@ function RoleRequirements({ role, report, guest }) {
     ["Courses & branches", academicDescription(criteria)], ["Graduating years", criteria.passingYears?.join(", ") || "Any year"],
     ["Resume", role.resumeRequired ? "Required" : "Optional"],
   ];
-  return <div className="space-y-5">
-    <dl className="grid gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">{fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-slate-400">{label}</dt><dd className="mt-1 break-words text-sm font-medium text-slate-100">{value}</dd></div>)}</dl>
-    {!guest && report && <section className="border-t border-white/10 pt-4"><h3 className="text-sm font-semibold">Your eligibility</h3><ul className="mt-3 grid gap-3 sm:grid-cols-2">{report.checks.map(check => <li key={check.label} className={`text-sm ${check.passed ? "text-emerald-300" : "text-amber-200"}`}><span>{check.passed ? "✓" : "○"} {check.label}</span>{!check.passed && <p className="mt-1 text-xs leading-relaxed text-slate-400">{check.message}</p>}</li>)}</ul></section>}
+  const met = report?.checks.filter(check => check.passed).length;
+  return <div className="space-y-9">
+    {!guest && report && <section><h3 className={heading}>Your eligibility</h3><p className="mt-2 text-[24px] leading-tight tracking-[-0.02em]">{met === report.checks.length ? "You meet every requirement" : `You meet ${met} of ${report.checks.length} requirements`}</p>
+      <ul className="mt-5 divide-y divide-border">{[...report.checks].sort((a, b) => Number(a.passed) - Number(b.passed)).map(check => <li key={check.label} className="flex gap-3 py-3 text-[14px] leading-5">{check.passed ? <CheckCircle weight="fill" aria-hidden="true" className="h-5 w-5 shrink-0 text-success" /> : <WarningCircle weight="fill" aria-hidden="true" className="h-5 w-5 shrink-0 text-warning" />}<div className="min-w-0"><span className="sr-only">{check.passed ? "Met: " : "Not met: "}</span>{check.label}{!check.passed && <p className="mt-0.5 text-[13px] text-muted-foreground">{check.message}</p>}</div></li>)}</ul></section>}
+    <section><h3 className={heading}>What this role asks for</h3><div className="mt-4"><Facts items={fields} /></div></section>
   </div>;
 }
 
 export default function StudentRoleDialog({ company, role, report, eligibility, application, applicationTitle, preview, guest, busy, error, reviewing, confirmed, onConfirm, onReview, onApply, onBack, onClose }) {
-  const bodyRef = useRef(null), tabRefs = useRef([]);
-  const [tab, setTab] = useState(0);
-  const labelId = useId(), tabsId = useId();
-
+  const bodyRef = useRef(null), id = useId();
+  const [tab, setTab] = useState("role");
+  const stages = role.stages?.length ? role.stages : company.drive.stages || [];
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [tab, reviewing]);
 
-  function changeTab(event, index) {
-    const offset = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    const next = offset ? (index + offset + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
-    if (next === null || busy) return;
-    event.preventDefault(); setTab(next); tabRefs.current[next]?.focus();
-  }
-  return <StudentDetailDialog labelledBy={labelId} busy={busy} onClose={onClose}>
-      <header className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
-        <div className="min-w-0"><p className="text-xs font-medium text-cyan-200">{company.companyName}</p><h2 id={labelId} className="mt-1 break-words text-xl font-bold tracking-tight sm:text-2xl">{reviewing ? "Review application" : role.title}</h2><p className="mt-1 text-sm text-slate-400">{reviewing ? role.title : [role.jobType, role.location].filter(Boolean).join(" · ")}</p></div>
-        <button type="button" autoFocus aria-label="Close role details" disabled={busy} onClick={onClose} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-xl text-slate-300 hover:bg-white/10 disabled:opacity-40">×</button>
-      </header>
-      {!reviewing && <div role="tablist" aria-label="Role information" className="flex shrink-0 gap-1 border-b border-white/10 px-3 pt-2 sm:px-5">{tabs.map((name, index) => <button key={name} ref={node => { tabRefs.current[index] = node; }} type="button" role="tab" id={`${tabsId}-tab-${index}`} aria-controls={`${tabsId}-panel-${index}`} aria-selected={tab === index} tabIndex={tab === index ? 0 : -1} disabled={busy} onClick={() => setTab(index)} onKeyDown={event => changeTab(event, index)} className={`border-b-2 px-3 py-3 text-xs font-semibold sm:text-sm ${tab === index ? "border-cyan-300 text-cyan-200" : "border-transparent text-slate-400 hover:text-slate-100"}`}>{name}</button>)}</div>}
+  return <DetailDrawer labelledBy={`${id}-title`} busy={busy} onClose={onClose} closeLabel="Close role details" kicker={company.companyName} title={reviewing ? "Check your details" : role.title} detail={reviewing ? `Applying for ${role.title}` : [role.jobType, role.location].filter(Boolean).join(" · ")}>
+    {!reviewing && <DetailTabs id={id} label="Role information" tabs={tabs} tab={tab} disabled={busy} onChange={setTab} />}
+    <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-3 sm:px-8">
+      {reviewing ? <section aria-label="Review application" className="space-y-5"><ApplicationSnapshot snapshot={preview.profile} /><p className="text-[13px] leading-5 text-muted-foreground">This is what the recruiter will see. Changing your profile later won’t change this application.</p></section> : <>
+        <DetailPanel id={id} name="role" tab={tab} className="space-y-9">
+          <section><h3 className={heading}>Compensation</h3><p className="mt-2 whitespace-pre-wrap break-words text-[24px] leading-[1.3] tracking-[-0.02em]">{formatCompensation(role)}</p></section>
+          <section><h3 className={heading}>About the role</h3><p className="mt-3 whitespace-pre-wrap break-words text-[16px] font-light leading-7">{role.description || "No description provided."}</p></section>
+          <Facts items={[["Job domain", role.domain], ["Experience", role.experience], ["Positions", role.positions], ["Apply by", company.registrationDeadline && formatPortalDate(company.registrationDeadline)]].filter(([, value]) => value != null && value !== "")} />
+        </DetailPanel>
+        <DetailPanel id={id} name="eligibility" tab={tab}><RoleRequirements role={role} report={report} guest={guest} /></DetailPanel>
+        <DetailPanel id={id} name="rounds" tab={tab} className="space-y-9">
+          <section><h3 className={heading}>Recruitment rounds</h3>{stages.length ? <ol className="mt-4">{stages.map((stage, index) => <li key={stage.key} className="flex items-center gap-4 py-2 text-[15px]"><span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-[12px]">{index + 1}</span><span className="min-w-0 break-words">{stage.name}</span></li>)}</ol> : <p className="mt-3 text-[14px]">Rounds haven’t been announced yet.</p>}</section>
+          <DriveDocuments companyId={company._id} documents={role.attachments} guest={guest} title="Role documents" />
+          {company.drive.attachments?.length > 0 && <DriveDocuments companyId={company._id} documents={company.drive.attachments} guest={guest} title="Company documents" />}
+        </DetailPanel>
+      </>}
+    </div>
 
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
-        {reviewing ? <section aria-label="Review application" className="space-y-4"><ApplicationSnapshot snapshot={preview.profile} /><p className="text-xs text-slate-400">Later profile changes won’t change these submitted details.</p></section> : <>
-          <section role="tabpanel" id={`${tabsId}-panel-0`} aria-labelledby={`${tabsId}-tab-0`} hidden={tab !== 0} tabIndex={0} className="space-y-5 outline-none">
-            <div className="rounded-xl bg-slate-950/50 p-4"><h3 className="text-xs font-medium text-slate-400">Compensation</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed">{formatCompensation(role)}</p></div>
-            <section><h3 className="text-sm font-semibold">About the role</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-300">{role.description || "No description provided."}</p></section>
-            {(role.domain || role.experience || role.positions != null || company.registrationDeadline) && <dl className="grid gap-4 border-t border-white/10 pt-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
-              {role.domain && <div><dt className="text-xs text-slate-400">Job domain</dt><dd className="mt-1">{role.domain}</dd></div>}
-              {role.experience && <div><dt className="text-xs text-slate-400">Experience</dt><dd className="mt-1">{role.experience}</dd></div>}
-              {role.positions != null && <div><dt className="text-xs text-slate-400">Positions</dt><dd className="mt-1">{role.positions}</dd></div>}
-              {company.registrationDeadline && <div><dt className="text-xs text-slate-400">Apply by</dt><dd className="mt-1">{formatPortalDate(company.registrationDeadline)}</dd></div>}
-            </dl>}
-          </section>
-          <section role="tabpanel" id={`${tabsId}-panel-1`} aria-labelledby={`${tabsId}-tab-1`} hidden={tab !== 1} tabIndex={0} className="outline-none"><RoleRequirements role={role} report={report} guest={guest} /></section>
-          <section role="tabpanel" id={`${tabsId}-panel-2`} aria-labelledby={`${tabsId}-tab-2`} hidden={tab !== 2} tabIndex={0} className="space-y-5 outline-none">
-            <section><h3 className="text-sm font-semibold">Recruitment rounds</h3><ol className="mt-3 grid gap-2 sm:grid-cols-2">{(role.stages?.length ? role.stages : company.drive.stages || []).map((stage, index) => <li key={stage.key} className="flex items-start gap-3 rounded-lg bg-white/5 px-3 py-2.5 text-sm"><span className="text-cyan-300">{index + 1}.</span><span className="min-w-0 break-words">{stage.name}</span></li>)}</ol></section>
-            <DriveDocuments companyId={company._id} documents={role.attachments} guest={guest} title="Role documents" />
-            {company.drive.attachments?.length > 0 && <DriveDocuments companyId={company._id} documents={company.drive.attachments} guest={guest} title="Company documents" />}
-          </section>
-        </>}
-      </div>
-
-      <footer className="shrink-0 space-y-3 border-t border-white/10 bg-slate-950/40 px-5 py-4 sm:px-6">
-        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-        {application ? <div role="status" className="flex flex-wrap items-center justify-between gap-3 text-sm"><p className="text-emerald-200">{guest ? "Demo application saved" : "Applied"} · {applicationTitle}</p><Link to="/applications" className="font-medium text-cyan-200 hover:underline">Track application →</Link></div> : reviewing ? <>
-          <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => onConfirm(event.target.checked)} className="mt-0.5" />I have reviewed my details and want to apply for this role.</label>
-          <div className="flex flex-wrap items-center justify-between gap-3"><Link to="/profile" aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }} className="text-xs text-cyan-200 hover:underline">Edit profile first</Link><div className="flex gap-2"><button type="button" disabled={busy} onClick={onBack} className={secondaryButton}>Back to role</button><button type="button" disabled={busy || !confirmed} onClick={onApply} className={primaryButton}>{busy ? "Submitting…" : "Confirm and apply"}</button></div></div>
-        </> : <div className="flex flex-wrap items-center justify-between gap-3"><p className={`min-w-0 flex-1 text-xs leading-relaxed ${eligibility.eligible ? "text-emerald-300" : "text-amber-200"}`}>{eligibility.eligible ? "Eligible to apply" : eligibility.reason}</p><button type="button" disabled={busy || !eligibility.eligible} onClick={onReview} className={primaryButton}>{busy ? "Checking…" : guest ? "Try demo application" : "Review application"}</button></div>}
-      </footer>
-  </StudentDetailDialog>;
+    <footer className="shrink-0 space-y-4 border-t border-border px-5 py-5 sm:px-8">
+      {error && <p role="alert" className="text-[14px] text-destructive">{error}</p>}
+      {application ? <div role="status" className="flex flex-wrap items-center justify-between gap-3 text-[14px]"><p className="flex items-center gap-2.5"><CheckCircle weight="fill" className="h-5 w-5 text-success" />{guest ? "Demo application saved" : "Applied"} for {applicationTitle}</p><Link to="/applications" className={secondaryButton}>Track application</Link></div> : reviewing ? <>
+        <label className="flex cursor-pointer items-start gap-3 text-[14px] leading-5"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => onConfirm(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />I’ve checked my details and want to apply for this role.</label>
+        <div className="flex flex-wrap items-center justify-between gap-3"><Link to="/profile" aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }} className="text-[13px] underline-offset-4 hover:underline">Edit profile first</Link><div className="flex gap-1.5"><button type="button" disabled={busy} onClick={onBack} className={secondaryButton}>Back</button><button type="button" disabled={busy || !confirmed} onClick={onApply} className={primaryButton}>{busy ? "Applying…" : "Apply"}</button></div></div>
+      </> : <div className="flex flex-wrap items-center justify-between gap-4"><p className="min-w-0 flex-1 text-[14px] leading-5">{eligibility.eligible ? "You can apply for this role" : eligibility.reason}</p><button type="button" disabled={busy || !eligibility.eligible} onClick={onReview} className={primaryButton}>{busy ? "Checking…" : guest ? "Try a demo application" : "Review and apply"}</button></div>}
+    </footer>
+  </DetailDrawer>;
 }

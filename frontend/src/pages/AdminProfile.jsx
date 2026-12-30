@@ -1,64 +1,51 @@
+import { useState } from "react";
 import Navbar from "../components/Navbar";
+import AccessMark from "../components/AccessMark.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import { Check } from "../components/icons.js";
+import { outlineButton, page, panel } from "../components/styles.js";
+import { Skeleton } from "../components/ui/skeleton.jsx";
 import usePagedQuery from "../hooks/usePagedQuery.js";
+import { groupByDay } from "../utils/overview.js";
 import { roleLabel } from "../utils/permissions.js";
 import { formatPortalDate } from "../utils/studentExperience.js";
 
-const panel = "rounded-2xl border border-white/10 bg-slate-900/75 p-5 sm:p-6";
+const heading = "text-[14px] leading-5 text-muted-foreground";
+const time = value => new Date(value).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 
 export default function AdminProfile() {
-  const profile = usePagedQuery("/auth/profile");
-  const activity = usePagedQuery("/auth/activity");
-  const activities = activity.data?.activities || [];
+  const profile = usePagedQuery("/auth/profile"), activity = usePagedQuery("/auth/activity"), [now] = useState(() => Date.now());
+  const days = groupByDay(activity.data?.activities || [], now);
   const refresh = () => { profile.refresh(); activity.refresh(); };
-  const user = profile.data?.user;
-  const fullAccess = user?.role === "super_admin" && user.isActive !== false;
+  const user = profile.data?.user, fullAccess = user?.role === "super_admin" && user.isActive !== false;
   const permissions = [
     ...(profile.data?.allowedPermissions || []),
     ...(fullAccess ? [{ key: "admin-accounts", label: "Manage admins and permissions" }, { key: "placement-policy", label: "Manage placement rules" }] : []),
   ];
-  const details = user ? [
-    ["Name", user.name || "—"],
-    ["Email", user.email || "—"],
-    ["Role", <span className="text-cyan-300">{roleLabel(user.role)}</span>],
-    ["Account status", <span className={user.isActive === false ? "text-red-300" : "text-emerald-300"}>{user.isActive === false ? "Disabled" : "Active"}</span>],
-    ...(user.createdAt ? [["Added on", formatPortalDate(user.createdAt)]] : []),
-    ...(user.lastLogin ? [["Last sign-in", formatPortalDate(user.lastLogin)]] : []),
-  ] : [];
+  const details = user ? [["Email", user.email || "—"], ["Role", roleLabel(user.role)], ["Access", <AccessMark key="access" disabled={user.isActive === false} className="text-[16px] leading-6" />],
+    ...(user.createdAt ? [["Added on", formatPortalDate(user.createdAt)]] : []), ...(user.lastLogin ? [["Last sign-in", formatPortalDate(user.lastLogin)]] : [])] : [];
 
-  return <div className="premium-shell min-h-screen text-slate-100">
-    <Navbar wide />
-    <main className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Admin profile</h1>
-        <button type="button" onClick={refresh} disabled={profile.loading || activity.loading} className="text-sm font-medium text-cyan-300 hover:text-cyan-200 disabled:opacity-40">Refresh</button>
-      </header>
-      {profile.loading ? <p role="status" className="text-slate-400">Loading profile…</p> : profile.error ?
-        <p role="alert" className="rounded-xl border border-red-400/30 bg-red-950/60 p-4 text-red-200">{profile.error} <button type="button" onClick={refresh} className="ml-2 underline">Try again</button></p> : user && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)]">
-          <div className="min-w-0 space-y-6">
-            <section aria-label="Account details" className={panel}>
-              <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-                {details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-sm text-slate-400">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}
-              </dl>
+  return <div className="app-shell"><Navbar />
+    <main className={page}>
+      <PageHeader title={user?.name || "Your account"} kicker="Admin profile"><button type="button" onClick={refresh} disabled={profile.loading || activity.loading} className={outlineButton}>Refresh</button></PageHeader>
+      {profile.loading ? <div role="status" className="grid gap-1.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,38%)]"><span className="sr-only">Loading profile…</span><Skeleton className="h-80 rounded-xl" /><Skeleton className="h-80 rounded-xl" /></div>
+        : profile.error ? <p role="alert" className="rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{profile.error} <button type="button" onClick={refresh} className="ml-2 underline">Try again</button></p>
+          : user && <div className="grid items-start gap-1.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,38%)]">
+            <div className="grid min-w-0 gap-1.5">
+              <section aria-label="Account details" className={panel}><h2 className={heading}>Account</h2><dl className="mt-5 grid gap-x-8 gap-y-6 sm:grid-cols-2">{details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[12px] leading-5 text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-[16px] leading-6">{value}</dd></div>)}</dl></section>
+              <section aria-labelledby="profile-permissions" className={panel}>
+                <div className="flex items-baseline justify-between gap-3"><h2 id="profile-permissions" className={heading}>What you can do</h2><span className="text-[14px]">{fullAccess ? "Full access" : `${permissions.length} allowed`}</span></div>
+                {permissions.length ? <ul className="mt-4 grid gap-x-10 border-t border-border sm:grid-cols-2">{permissions.map(permission => <li key={permission.key} className="flex items-center gap-3 border-b border-border py-3.5 text-[15px] leading-5"><span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-brand text-brand-foreground"><Check weight="bold" className="h-3 w-3" /></span>{permission.label}</li>)}</ul>
+                  : <p className="mt-4 text-[16px] font-light leading-7">{user.isActive === false ? "Portal access is disabled." : "You can see your profile and company listings."}</p>}
+              </section>
+            </div>
+            <section aria-labelledby="profile-activity" className={panel}><h2 id="profile-activity" className={heading}>Recent activity</h2>
+              {activity.loading ? <div role="status" className="mt-5 space-y-4"><span className="sr-only">Loading activity…</span>{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-5" />)}</div>
+                : activity.error ? <p role="alert" className="mt-4 text-[14px] text-destructive">Could not load activity. <button type="button" onClick={activity.refresh} className="ml-2 underline">Try again</button></p>
+                  : days.length ? days.map(day => <div key={day.day} className="mt-6 first-of-type:mt-5"><h3 className="text-[12px] leading-5 text-muted-foreground">{day.day}</h3><ol className="mt-1 divide-y divide-border">{day.items.map(item => <li key={item.id} className="flex items-start justify-between gap-5 py-3 text-[15px] leading-6"><span className="min-w-0 break-words">{item.description}</span><time dateTime={item.createdAt} title={formatPortalDate(item.createdAt)} className="shrink-0 text-[13px] text-muted-foreground">{time(item.createdAt)}</time></li>)}</ol></div>)
+                    : <p className="mt-4 text-[14px] text-muted-foreground">Changes you make in the portal are listed here.</p>}
             </section>
-            <section aria-labelledby="profile-permissions" className={panel}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="profile-permissions" className="text-xl font-semibold">Allowed permissions</h2>
-                <span className="rounded-full bg-cyan-500/10 px-3 py-1 text-sm text-cyan-200">{fullAccess ? "Full access" : `${permissions.length} allowed`}</span>
-              </div>
-              {permissions.length ? <ul className="mt-5 grid gap-3 sm:grid-cols-2">{permissions.map(permission => <li key={permission.key} className="flex items-start gap-3 rounded-xl border border-white/10 px-4 py-3 text-sm"><span aria-hidden="true" className="text-cyan-300">✓</span>{permission.label}</li>)}</ul> :
-                <p className="mt-4 text-sm text-slate-400">{user.isActive === false ? "Portal access disabled." : "Profile and company listings only."}</p>}
-            </section>
-          </div>
-          <section aria-labelledby="profile-activity" className={`${panel} min-w-0`}>
-            <h2 id="profile-activity" className="text-xl font-semibold">Recent activity</h2>
-            {activity.loading ? <p role="status" className="mt-4 text-sm text-slate-400">Loading activity…</p> : activity.error ?
-              <p role="alert" className="mt-4 text-sm text-red-200">Could not load activity. <button type="button" onClick={activity.refresh} className="ml-2 underline">Try again</button></p> :
-              activities.length ? <ol className="mt-3 divide-y divide-white/10">{activities.map(item => <li key={item.id} className="py-3">
-                <p className="break-words text-sm font-medium">{item.description}</p>
-                <time dateTime={item.createdAt} className="mt-1 block text-xs text-slate-400">{formatPortalDate(item.createdAt)}</time>
-              </li>)}</ol> : <p className="mt-4 text-sm text-slate-400">No activity yet.</p>}
-          </section>
-        </div>}
+          </div>}
     </main>
   </div>;
 }

@@ -5,6 +5,8 @@ import Profile from "./pages/Profile";
 import MyApplications from "./pages/MyApplications";
 import PlacementReports from "./pages/PlacementReports.jsx";
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminOverview from "./pages/AdminOverview.jsx";
+import StudentOverview from "./pages/StudentOverview.jsx";
 import CreateCompany from "./pages/CreateCompany";
 import AdminStudents from "./pages/AdminStudents.jsx";
 import AdminAccounts from "./pages/AdminAccounts.jsx";
@@ -23,7 +25,8 @@ export default function App() {
   return <BrowserRouter><AuthProvider><NotificationProvider><Routes>
     <Route path="/" element={<Login />} />
     <Route element={<RequireSession role="student" allowGuest />}>
-      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/dashboard" element={<StudentOverview />} />
+      <Route path="/drives" element={<Dashboard />} />
       <Route path="/applications" element={<MyApplications />} />
       <Route path="/student/company/:id" element={<StudentViewCompany />} />
     </Route>
@@ -35,7 +38,8 @@ export default function App() {
       <Route path="/complete-profile" element={<CompleteProfile />} />
     </Route>
     <Route element={<RequireSession role="admin" />}>
-      <Route path="/admin" element={<AdminDashboard />} />
+      <Route path="/admin" element={<AdminOverview />} />
+      <Route path="/admin/companies" element={<AdminDashboard />} />
       <Route path="/admin-profile" element={<AdminProfile />} />
     </Route>
     <Route element={<RequireSession role="admin" permission="reports.view" />}><Route path="/admin/reports" element={<PlacementReports />} /></Route>

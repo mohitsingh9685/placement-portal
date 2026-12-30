@@ -1,6 +1,6 @@
 import { applicationStatus } from "./studentExperience.js";
 
-export const applicationStatusColor = { SHORTLISTED: "text-cyan-200 bg-cyan-400/10", INTERVIEW: "text-indigo-200 bg-indigo-400/10", OFFERED: "text-emerald-200 bg-emerald-400/10", PLACED: "text-emerald-200 bg-emerald-400/10", APPLIED: "text-amber-200 bg-amber-400/10", SELECTED: "text-emerald-200 bg-emerald-400/10", REJECTED: "text-red-200 bg-red-400/10", WITHDRAWN: "text-slate-300 bg-slate-400/10" };
+export const applicationStatusColor = { SHORTLISTED: "text-foreground bg-brand/20", INTERVIEW: "text-foreground bg-brand/20", OFFERED: "text-success bg-success/10", PLACED: "text-success bg-success/10", APPLIED: "text-warning bg-warning/10", SELECTED: "text-success bg-success/10", REJECTED: "text-destructive bg-destructive/10", WITHDRAWN: "text-foreground/80 bg-muted" };
 
 export function applicationProgress(app) {
   const stages = app.snapshot?.recruitmentStages || [];

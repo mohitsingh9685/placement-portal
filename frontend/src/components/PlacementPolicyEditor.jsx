@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import API from "../api/axios.js";
+import { Check } from "./icons.js";
+import { panel, primaryButton, secondaryButton } from "./styles.js";
+import { Skeleton } from "./ui/skeleton.jsx";
+import { cn } from "@/lib/utils";
 
-const field = "mt-1 block w-full min-w-0 rounded-lg border border-white/15 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-cyan-400/50 focus:outline-none disabled:opacity-50";
 const applicationHints = {
   ALLOW: "Placed students can apply to any eligible drive.",
   DREAM_ONLY: "Placed students can apply only to drives marked as dream opportunities.",
@@ -24,6 +28,8 @@ export default function PlacementPolicyEditor() {
     });
     return () => controller.abort();
   }, [attempt]);
+  const anchor = useRef(null), { hash } = useLocation();
+  useEffect(() => { if (!loading && hash === "#placement-rules") anchor.current?.scrollIntoView({ block: "nearest" }); }, [loading, hash]);
   function reload() { setError(""); setMessage(""); setAttempt(value => value + 1); }
   function change(key, value) { setDraft({ ...draft, [key]: value }); setMessage(""); if (!conflict) setError(""); }
   async function save(event) {
@@ -38,23 +44,18 @@ export default function PlacementPolicyEditor() {
       setConflict(err.response?.status === 409);
     } finally { setBusy(false); }
   }
-  return <section id="placement-rules" aria-labelledby="placement-rules-title" className="shrink-0 rounded-2xl border border-white/10 bg-slate-900/75 p-3">
-    <header className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 id="placement-rules-title" className="text-base font-semibold">College placement rules</h2>{dirty && <span className="text-xs text-amber-200">Unsaved changes</span>}</header>
-    {error && <p role="alert" className="mb-3 text-xs text-red-200">{error}{(!policy || conflict) && <button type="button" disabled={loading || busy} onClick={reload} className="ml-2 text-cyan-300 underline">Reload rules</button>}</p>}
-    {loading ? <p role="status" className="py-3 text-sm text-slate-400">Loading placement rules…</p> : draft && <form onSubmit={save}>
-      <fieldset disabled={busy || conflict}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-xs font-medium text-slate-400">Mark student as placed after<select className={field} value={draft.placedOn} onChange={event => change("placedOn", event.target.value)}><option value="ACCEPTED">Offer accepted</option><option value="JOINED">Joined the company</option></select></label>
-          <label className="text-xs font-medium text-slate-400">Applications after placement<select className={field} value={draft.furtherApplications} onChange={event => change("furtherApplications", event.target.value)}><option value="ALLOW">Allow all eligible drives</option><option value="DREAM_ONLY">Dream opportunities only</option><option value="BLOCK">Stop new applications</option></select></label>
-        </div>
-        <p className="mt-2 text-xs leading-5 text-slate-400">{applicationHints[draft.furtherApplications]}</p>
-        {milestoneChanged && <p className="mt-1 text-xs text-amber-200">Saving recalculates placement status for existing accepted and joined offers.</p>}
+  const choices = { placedOn: [["ACCEPTED", "Offer accepted"], ["JOINED", "Joined the company"]], furtherApplications: [["ALLOW", "Any eligible drive"], ["DREAM_ONLY", "Dream drives only"], ["BLOCK", "No new applications"]] };
+  const group = (key, title) => <fieldset className="min-w-0"><legend className="text-[13px] leading-5">{title}</legend><div className="mt-1.5 grid gap-1.5">{choices[key].map(([value, name]) => { const on = draft[key] === value; return <label key={value} className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-lg px-4 py-3 text-[14px] leading-5 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card", on ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-border")}><input type="radio" name={key} value={value} checked={on} onChange={() => change(key, value)} className="sr-only" />{name}{on && <Check weight="bold" aria-hidden="true" className="h-4 w-4 shrink-0" />}</label>; })}</div></fieldset>;
+  return <section id="placement-rules" ref={anchor} aria-labelledby="placement-rules-title" className={cn(panel, "scroll-mt-6")}>
+    <header className="flex items-baseline justify-between gap-3"><h2 id="placement-rules-title" className="text-[14px] leading-5 text-muted-foreground">College placement rules</h2>{dirty && <span className="text-[13px] text-warning">Unsaved</span>}</header>
+    {error && <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-4 text-[14px] leading-5 text-destructive">{error}{(!policy || conflict) && <button type="button" disabled={loading || busy} onClick={reload} className="ml-2 underline">Reload rules</button>}</p>}
+    {loading ? <div role="status" className="mt-5 space-y-2"><span className="sr-only">Loading placement rules…</span><Skeleton className="h-11" /><Skeleton className="h-11" /><Skeleton className="h-11" /></div> : draft && <form onSubmit={save}>
+      <fieldset disabled={busy || conflict} className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-1">
+        {group("placedOn", "A student counts as placed after")}
+        <div>{group("furtherApplications", "Once placed, they can apply to")}<p aria-live="polite" className="mt-2.5 text-[13px] leading-5 text-muted-foreground">{applicationHints[draft.furtherApplications]}</p></div>
       </fieldset>
-      <footer className="mt-2 flex flex-wrap items-center gap-3">
-        <button disabled={busy || conflict || !dirty} className="rounded-lg bg-cyan-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-cyan-500 disabled:opacity-40">{busy ? "Saving…" : "Save rules"}</button>
-        {dirty && <button type="button" disabled={busy} onClick={() => { setDraft(policy); setMessage(""); if (!conflict) setError(""); }} className="text-xs text-slate-300 disabled:opacity-40">Cancel changes</button>}
-        {message && <p role="status" className="text-xs text-emerald-300">{message}</p>}
-      </footer>
+      {milestoneChanged && <p className="mt-4 rounded-lg bg-warning/10 p-4 text-[13px] leading-5">Saving recalculates placement status for existing accepted and joined offers.</p>}
+      {(dirty || message) && <footer className="mt-5 flex flex-wrap items-center gap-1.5">{dirty && <><button disabled={busy || conflict} className={primaryButton}>{busy ? "Saving…" : "Save rules"}</button><button type="button" disabled={busy} onClick={() => { setDraft(policy); setMessage(""); if (!conflict) setError(""); }} className={secondaryButton}>Cancel</button></>}{message && <p role="status" className="text-[14px] text-success">{message}</p>}</footer>}
     </form>}
   </section>;
 }

@@ -1,119 +1,105 @@
+import { useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import useAuth from "../auth/useAuth.js";
 import useNotifications from "../notifications/useNotifications.js";
-import { useNavigate, useLocation } from "react-router-dom";
+import useTheme from "../theme/useTheme.js";
 import API from "../api/axios";
+import Logo from "./Logo.jsx";
+import { Bell, List, Moon, Search, SignOut, Sun, UserCircle } from "./icons.js";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu.jsx";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "./ui/sheet.jsx";
+import { cn } from "@/lib/utils";
 import { clearGuestSession, isGuestUser } from "../utils/guestSession";
-import { hasPermission, isStaffRole } from "../utils/permissions.js";
+import { hasPermission, isStaffRole, roleLabel } from "../utils/permissions.js";
+import { initials } from "../utils/overview.js";
 
-function Navbar({ wide = false }) {
-  const navigate = useNavigate();
-  const location = useLocation();
+const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const tile = `relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border transition-colors hover:bg-card ${focus}`;
 
-  const { user, updateUser } = useAuth();
-  const inbox = useNotifications();
+function linksFor(user) {
+  if (!isStaffRole(user.role)) return [
+    { to: "/dashboard", label: "Overview" },
+    { to: "/drives", label: "Drives", also: ["/student/company"] },
+    { to: "/applications", label: "Applications" },
+  ];
+  return [
+    { to: "/admin", label: "Overview", exact: true },
+    { to: "/admin/companies", label: "Companies", also: ["/admin/company/", "/admin/edit-company", "/create-company"] },
+    hasPermission(user, "students.view") && { to: "/admin/students", label: "Students" },
+    hasPermission(user, "reports.view") && { to: "/admin/reports", label: "Reports" },
+    user.role === "super_admin" && { to: "/admin/accounts", label: "Admins" },
+  ].filter(Boolean);
+}
 
+export default function Navbar() {
+  const navigate = useNavigate(), { pathname } = useLocation();
+  const { user, updateUser } = useAuth(), inbox = useNotifications(), { theme, toggle } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false), [term, setTerm] = useState(""), [brokenPicture, setBrokenPicture] = useState("");
   if (!user) return null;
 
-  const isActive = (path) => location.pathname === path;
-  const isGuest = isGuestUser(user);
+  const isGuest = isGuestUser(user), staff = isStaffRole(user.role), links = linksFor(user);
+  const profilePath = staff ? "/admin-profile" : "/profile", unread = inbox?.unreadCount || 0;
+  const active = link => link.exact ? pathname === link.to : pathname.startsWith(link.to) || link.also?.some(path => pathname.startsWith(path));
 
-  const handleLogout = async () => {
-    if (isGuest) {
-      clearGuestSession();
-      localStorage.removeItem("token");
-      updateUser(null);
-      navigate("/");
-      return;
-    }
-
-    try {
-      await API.post("/auth/logout");
-    } catch (error) {
-      alert(error.response?.data?.message || "Logout could not be confirmed. Please try again.");
-      return;
+  async function handleLogout() {
+    if (isGuest) clearGuestSession();
+    else {
+      try { await API.post("/auth/logout"); }
+      catch (error) { alert(error.response?.data?.message || "Logout could not be confirmed. Please try again."); return; }
     }
     localStorage.removeItem("token");
     updateUser(null);
     navigate("/");
-  };
+  }
+  function search(event) {
+    event.preventDefault();
+    const value = term.trim();
+    navigate(`${staff ? "/admin/companies" : "/drives"}${value ? `?search=${encodeURIComponent(value)}` : ""}`);
+    setMenuOpen(false);
+  }
+  const searchLabel = "Search companies or roles";
+  const picture = user.profilePicture?.url !== brokenPicture && user.profilePicture?.url;
 
-  const navButtonClass = (path) =>
-    `rounded-xl px-4 py-2 text-sm font-medium transition-all duration-300 ${isActive(path)
-      ? "bg-gradient-to-r from-cyan-500 to-indigo-500 text-white shadow-lg shadow-cyan-500/20"
-      : "text-slate-300 hover:bg-white/10 hover:text-white"
-    }`;
+  return <nav aria-label="Main" className="sticky top-0 z-50 bg-background">
+    <div className="mx-auto flex h-[72px] w-full max-w-[1680px] items-center gap-3 px-4 sm:px-[30px]">
+      <Link to={staff ? "/admin" : "/dashboard"} aria-label="Overview" className={`shrink-0 rounded-full ${focus}`}><Logo className="h-[34px]" /></Link>
 
-  return (
-    <nav className={`sticky top-0 z-50 border-b border-white/10 bg-slate-950/70 px-4 py-3 backdrop-blur-2xl sm:px-6 ${wide ? "lg:px-8" : ""}`}>
-      <div className={`mx-auto flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 shadow-2xl shadow-black/30 ring-1 ring-cyan-300/10 ${wide ? "" : "max-w-7xl"}`}>
-        <h1
-          onClick={() => navigate(isStaffRole(user?.role) ? "/admin" : "/dashboard")}
-          className="cursor-pointer bg-gradient-to-r from-white via-cyan-100 to-indigo-200 bg-clip-text text-xl font-bold tracking-tight text-transparent transition-all duration-300 hover:opacity-85 sm:text-2xl"
-        >
-          Placement Portal
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* ADMIN NAV */}
-          {isStaffRole(user?.role) ? (
-            <>
-              <button onClick={() => navigate("/admin")} className={navButtonClass("/admin")}>
-                Dashboard
-              </button>
-              {hasPermission(user, "students.view") && <button onClick={() => navigate("/admin/students")} className={navButtonClass("/admin/students")}>
-                Students
-              </button>}
-              {hasPermission(user, "reports.view") && <button onClick={() => navigate("/admin/reports")} className={navButtonClass("/admin/reports")}>Reports</button>}
-              {user.role === "super_admin" && <button onClick={() => navigate("/admin/accounts")} className={navButtonClass("/admin/accounts")}>Admins</button>}
-              {hasPermission(user, "companies.manage") && <button
-                onClick={() => navigate("/create-company")}
-                className={navButtonClass("/create-company")}
-              >
-                + Company
-              </button>}
-              <button
-                onClick={() => navigate("/admin-profile")}
-                className={navButtonClass("/admin-profile")}
-              >
-                Profile
-              </button>
-            </>
-          ) : (
-            /* STUDENT NAV */
-            <>
-              <button onClick={() => navigate("/dashboard")} className={navButtonClass("/dashboard")}>
-                Dashboard
-              </button>
-              {!isGuest && (
-                <button onClick={() => navigate("/profile")} className={navButtonClass("/profile")}>
-                  Profile
-                </button>
-              )}
-              <button
-                onClick={() => navigate("/applications")}
-                className={navButtonClass("/applications")}
-              >
-                Applications
-              </button>
-              {isGuest && (
-                <span className="rounded-xl border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-100">
-                  Guest demo
-                </span>
-              )}
-              {!isGuest && <button aria-label={`Notifications${inbox?.unreadCount ? `, ${inbox.unreadCount} unread` : ''}`} onClick={() => navigate("/notifications")} className={navButtonClass("/notifications")}><span aria-hidden="true">🔔</span> Notifications {inbox?.unreadCount > 0 && <span className="ml-1 rounded-full bg-cyan-500 px-2 py-0.5 text-xs text-white">{inbox.unreadCount > 99 ? "99+" : inbox.unreadCount}</span>}</button>}
-            </>
-          )}
-
-          <button
-            onClick={handleLogout}
-            className="rounded-xl border border-red-400/25 bg-red-500/15 px-4 py-2 text-sm font-medium text-red-100 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-red-500/25"
-          >
-            Logout
-          </button>
-        </div>
+      <div className="hidden items-center gap-0.5 lg:ml-8 lg:flex xl:ml-[92px]">
+        {links.map(link => <NavLink key={link.to} to={link.to} aria-current={active(link) ? "page" : undefined}
+          className={cn("rounded-lg px-4 py-2.5 text-[14px] leading-5 transition-colors xl:px-5", focus, active(link) ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{link.label}</NavLink>)}
       </div>
-    </nav>
-  );
-}
 
-export default Navbar;
+      <form role="search" onSubmit={search} className="ml-auto hidden items-center xl:flex">
+        <button type="submit" aria-label="Search" className={tile}><Search weight="bold" className="h-4 w-4" /></button>
+        <input value={term} onChange={event => setTerm(event.target.value)} maxLength={100} aria-label={searchLabel} placeholder={searchLabel} className="h-10 w-[210px] bg-transparent px-3 text-[13px] outline-none" />
+      </form>
+
+      <div className="ml-auto flex items-center gap-1.5 xl:ml-6">
+        {isGuest && <span className="mr-1 hidden rounded-lg bg-brand px-2.5 py-1 text-[12px] text-brand-foreground sm:inline">Guest demo</span>}
+        <button type="button" onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} className={tile}>{theme === "dark" ? <Sun weight="fill" className="h-4 w-4" /> : <Moon weight="fill" className="h-4 w-4" />}</button>
+        {!staff && !isGuest && <Link to="/notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={tile}>
+          <Bell weight="fill" className="h-4 w-4" />{unread > 0 && <span aria-hidden="true" className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-background bg-brand" />}
+        </Link>}
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label="Your account" className={`flex items-center gap-3 rounded-lg ${focus}`}>
+            {picture ? <img src={picture} alt="" onError={() => setBrokenPicture(picture)} referrerPolicy="no-referrer" className="h-10 w-10 rounded-lg object-cover" /> : <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-lg bg-foreground text-[13px] text-background">{initials(user.name)}</span>}
+            <span className="hidden max-w-[150px] text-left md:block"><span className="block truncate text-[14px] leading-5">{user.name}</span><span className="block truncate text-[12px] leading-4 text-muted-foreground">{staff ? roleLabel(user.role) : isGuest ? "Guest" : [user.course, user.branch].filter(Boolean).join(" · ") || "Student"}</span></span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{user.email}</DropdownMenuLabel><DropdownMenuSeparator />
+            {!isGuest && <DropdownMenuItem onSelect={() => navigate(profilePath)}><UserCircle weight="fill" />Profile</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={handleLogout}><SignOut weight="bold" />Log out</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger aria-label="Open menu" className={cn(tile, "lg:hidden")}><List weight="bold" className="h-4 w-4" /></SheetTrigger>
+          <SheetContent side="right" className="flex w-[min(320px,86vw)] flex-col gap-1 border-border p-5">
+            <SheetTitle className="mb-4"><Logo className="h-[34px]" /></SheetTitle><SheetDescription className="sr-only">Main navigation</SheetDescription>
+            {links.map(link => <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)} aria-current={active(link) ? "page" : undefined} className={cn("rounded-lg px-4 py-3 text-[16px]", focus, active(link) ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{link.label}</Link>)}
+            <form role="search" onSubmit={search} className="mt-4 flex items-center rounded-lg border border-border"><input value={term} onChange={event => setTerm(event.target.value)} maxLength={100} aria-label={searchLabel} placeholder={searchLabel} className="h-11 min-w-0 flex-1 bg-transparent px-3 text-[14px] outline-none" /><button type="submit" aria-label="Search" className="flex h-11 w-11 items-center justify-center"><Search weight="bold" className="h-4 w-4" /></button></form>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </div>
+  </nav>;
+}

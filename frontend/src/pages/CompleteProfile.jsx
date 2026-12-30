@@ -5,6 +5,10 @@ import useAuth from "../auth/useAuth.js";
 import { isStaffRole } from "../utils/permissions.js";
 import { extraProfileState, profileExtrasPayload } from "../utils/profileFields.js";
 import { profileFormIssue } from "../utils/formValidation.js";
+import Logo from "../components/Logo.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import SaveBar from "../components/SaveBar.jsx";
+import { page, panel, primaryButton } from "../components/styles.js";
 import StudentProfileDetails, { ProfileIdentityFields, ProfilePortfolio, ProfileProjects } from "../components/StudentProfileDetails.jsx";
 
 export default function CompleteProfile() {
@@ -42,27 +46,21 @@ export default function CompleteProfile() {
   }
 
   if (!user || isStaffRole(user.role)) return null;
-  return <div className="premium-shell min-h-dvh px-4 py-5 text-slate-100 sm:px-6 lg:px-8">
-    <form onSubmit={submit} className="mx-auto max-w-[1800px] space-y-5" aria-label="Complete your profile">
-      <header className="sticky top-2 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/95 p-4 backdrop-blur">
-        <div><h1 className="text-2xl font-bold">Complete your profile</h1><p className="mt-1 text-sm text-slate-400">Add your details to start browsing placement opportunities.</p></div>
-        <button type="submit" disabled={loading} className="rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{loading ? "Saving…" : "Complete profile"}</button>
-        {error && <p role="alert" className="w-full rounded-lg bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
-      </header>
-      <div className="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="min-w-0 space-y-5">
-          <section className="rounded-2xl border border-white/10 bg-slate-900/80 p-5">
-            <h2 className="text-base font-semibold">Your details</h2>
-            <p className="my-3 break-words text-sm text-slate-400">{user.email}</p>
-            <ProfileIdentityFields form={form} onChange={change} disabled={loading} />
-          </section>
+  return <div className="app-shell">
+    <form onSubmit={submit} className={page} aria-label="Complete your profile">
+      <div className="flex h-[72px] items-center"><Logo className="h-[34px]" /></div>
+      <PageHeader kicker={`Welcome${user.name ? `, ${user.name.split(" ")[0]}` : ""}`} title="Set up your profile"><p className="max-w-[44ch] text-[14px] leading-6 text-muted-foreground">Recruiters see these details when you apply, and they decide which drives are open to you.</p></PageHeader>
+      <div className="grid items-start gap-1.5 lg:grid-cols-[minmax(320px,31%)_minmax(0,1fr)]">
+        <aside className="contents min-w-0 gap-1.5 lg:grid [&>section:last-child]:order-last">
+          <section className={panel}><h2 className="mb-5 text-[14px] font-normal leading-5 text-muted-foreground">You</h2><ProfileIdentityFields form={form} onChange={change} disabled={loading} /><p className="mt-4 break-words text-[13px] leading-5 text-muted-foreground">Signed in as {user.email}</p></section>
           <ProfilePortfolio form={form} onChange={change} disabled={loading} editing />
         </aside>
-        <div className="min-w-0 space-y-5">
+        <div className="grid min-w-0 gap-1.5">
           <StudentProfileDetails form={form} onChange={change} disabled={loading} editing />
           <ProfileProjects form={form} onChange={change} disabled={loading} editing />
         </div>
       </div>
+      <SaveBar error={Boolean(error)} message={error || "You can change all of this later. Upload your resume from your profile."}><button type="submit" disabled={loading} className={primaryButton}>{loading ? "Saving…" : "Finish and continue"}</button></SaveBar>
     </form>
   </div>;
 }

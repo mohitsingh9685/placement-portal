@@ -1,45 +1,68 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
 import Pagination from "../components/Pagination.jsx";
-import CompanyFilters from "../components/CompanyFilters.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import FilterBar from "../components/FilterBar.jsx";
+import FilterSelect from "../components/FilterSelect.jsx";
+import Segmented from "../components/Segmented.jsx";
+import AdminDriveRow, { adminDriveColumns, plainDriveColumns } from "../components/AdminDriveRow.jsx";
+import { Plus } from "../components/icons.js";
+import { filterInput, page as pageLayout, primaryButton, secondaryButton } from "../components/styles.js";
+import { Skeleton } from "../components/ui/skeleton.jsx";
+import useAcademicPrograms from "../hooks/useAcademicPrograms.js";
 import usePagedQuery from "../hooks/usePagedQuery.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
 import useAuth from "../auth/useAuth.js";
 import { hasPermission } from "../utils/permissions.js";
-import { academicDescription } from "../utils/academics.js";
-import { formatCompensation } from "../utils/compensation.js";
-import { adminCompanyDestination } from "../utils/adminCompanyNavigation.js";
-const panel = "rounded-2xl border border-white/10 bg-slate-900/80 p-5 sm:p-6";
+import { branchLabel } from "../utils/academics.js";
+import { plural } from "../utils/overview.js";
+import { cn } from "@/lib/utils";
+
 const defaultFilters = { search: "", role: "", course: "", branch: "", cgpa: "", status: "", sort: "latest" };
 export default function AdminDashboard() {
-  const { user } = useAuth();
-  const [filters, setFilters] = useState(defaultFilters), [page, setPage] = useState(1);
+  const [params] = useSearchParams(), search = params.get("search") || "";
+  return <CompanyList key={search} initialSearch={search} />;
+}
+function CompanyList({ initialSearch }) {
+  const { user } = useAuth(), [now] = useState(() => Date.now());
+  const [filters, setFilters] = useState({ ...defaultFilters, search: initialSearch.slice(0, 100) }), [page, setPage] = useState(1);
+  const { programs, error: programsError, retry } = useAcademicPrograms();
   const query = useDebouncedValue(filters), list = usePagedQuery("/company", { ...query, page, limit: 12 });
   const loading = list.loading || query !== filters;
   const canView = hasPermission(user, "applications.view"), canManage = hasPermission(user, "companies.manage");
   function filter(key, value) { setFilters(old => ({ ...old, [key]: value, ...(key === "course" ? { branch: "" } : {}) })); setPage(1); }
   function resetFilters() { setFilters({ ...defaultFilters }); setPage(1); }
-  return <div className="premium-shell min-h-screen"><Navbar wide /><main aria-label="Admin dashboard" className="w-full space-y-6 px-4 py-6 text-slate-100 sm:px-6 lg:px-8">
-    <CompanyFilters filters={filters} onChange={filter} onReset={resetFilters} admin compact />
-    {list.error && <p role="alert" className="text-red-300">{list.error} <button onClick={list.refresh} className="underline">Try again</button></p>}
-    <section className={panel}><div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-semibold">Companies & roles</h2><span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300">Total companies: {list.data?.summary.companies ?? "—"}</span></div>
-      {loading ? <p role="status" className="py-10">Loading companies…</p> : <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{list.data?.companies.map(c => {
-        const destination = adminCompanyDestination(c, user);
-        const singleRole = c.roles?.length === 1;
-        return <article key={c._id} className="flex min-w-0 flex-col rounded-xl border border-white/10 p-5"><h3 className="text-xl font-bold">{destination ? <Link className="hover:text-cyan-300" to={destination.to}>{c.companyName}</Link> : c.companyName}</h3><p className="mt-2 text-slate-400">{c.role}</p>
-          {canView && <p className="mt-2 text-sm text-slate-300"><strong>Total applications: </strong>{c.applicationCount ?? "—"}</p>}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-xs font-semibold text-cyan-300">{c.drive?.status}</span>{canManage && !singleRole && <Link to={`/admin/edit-company/${c._id}`} className="rounded-lg border border-cyan-400/30 px-3 py-2 text-sm text-cyan-300">Edit drive</Link>}</div>
-          <p className="mt-4 whitespace-pre-wrap break-words text-sm"><strong>Compensation: </strong>{formatCompensation(c)}</p><p className="mt-2 text-sm"><strong>Min CGPA: </strong>{c.roles?.length > 1 ? "Varies by role" : c.minCgpa ?? "—"}</p>
-          <p className="mt-4 text-xs uppercase text-slate-400">Courses & branches</p>{c.roles?.filter(r => r.isActive !== false).map(r => <p key={r._id} className="mt-2 text-sm">{c.roles.length > 1 && <strong>{r.title}: </strong>}{academicDescription(r.eligibility)}</p>)}
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
-            {canView && canManage && singleRole && <Link className="text-sm text-slate-300 hover:text-cyan-200" to={`/admin/company/${c._id}/applications?roleId=${c.roles[0]._id}`}>View applicants</Link>}
-            {destination && <Link className="ml-auto rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-3 py-2 text-sm font-semibold text-cyan-200" to={destination.to}>{destination.label} →</Link>}
-          </div>
-        </article>;
-      })}</div>}
-      {!loading && list.data?.total === 0 && <p className="py-10 text-slate-400">No companies match these filters.</p>}
-      <Pagination data={list.data} page={page} onPage={setPage} loading={loading} label="companies" />
-    </section>
-  </main></div>;
+  const companies = list.data?.companies || [], total = list.data?.summary.companies, changed = Object.keys(defaultFilters).some(key => filters[key] !== defaultFilters[key]);
+  const most = Math.max(1, ...companies.map(company => company.applicationCount || 0));
+  const branches = [...new Set(programs.filter(program => !filters.course || program.course === filters.course).flatMap(program => program.branches))];
+  const choose = (key, label, options) => <FilterSelect label={label} value={filters[key]} options={options} onChange={value => filter(key, value)} className="w-full lg:w-auto" />;
+  const columns = canView ? adminDriveColumns : plainDriveColumns;
+
+  return <div className="app-shell"><Navbar />
+    <main aria-label="Companies" className={pageLayout}>
+      <PageHeader title="Companies" kicker={total == null ? "" : changed && list.data?.total !== total ? `${list.data.total.toLocaleString("en-IN")} of ${plural(total, "company", "companies")}` : plural(total, "company", "companies")}>
+        <Segmented label="Drive status" className="max-sm:w-full" value={filters.status} onChange={value => filter("status", value)} options={[["", "All"], ["PUBLISHED", "Published"], ...(canManage ? [["DRAFT", "Drafts"]] : []), ["CLOSED", "Closed"]]} />
+        {canManage && <Link to="/create-company" className={cn(primaryButton, "bg-brand text-brand-foreground max-sm:w-full sm:ml-3")}><Plus weight="bold" className="h-4 w-4" />Create drive</Link>}
+      </PageHeader>
+
+      <FilterBar label="Company filters" search={filters.search} onSearch={value => filter("search", value)} placeholder="Company, role or branch" changed={changed} onReset={resetFilters} className="mb-1.5">
+        <input aria-label="Role title" value={filters.role} maxLength={100} onChange={event => filter("role", event.target.value)} placeholder="Role title" className={cn(filterInput, "lg:w-32")} />
+        {choose("course", "Course", [["", "All courses"], ...programs.map(program => [program.course, program.course])])}
+        {choose("branch", "Branch", [["", "All branches"], ...branches.map(branch => [branch, branchLabel(branch)])])}
+        {choose("cgpa", "Minimum CGPA cutoff", [["", "Any CGPA cutoff"], ["6-7", "CGPA 6 to below 7"], ["7-8", "CGPA 7 to below 8"], ["8+", "CGPA 8 and above"]])}
+        <FilterSelect label="Sort" value={filters.sort} options={[["latest", "Newest first"], ["a-z", "Company name"], ["deadline", "Deadline soonest"]]} onChange={value => filter("sort", value)} className="w-full lg:w-auto" />
+      </FilterBar>
+      {programsError && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-4 text-[13px] text-destructive">{programsError} <button type="button" onClick={retry} className="underline">Retry</button></p>}
+      {list.error && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{list.error} <button type="button" onClick={list.refresh} className="ml-2 underline">Try again</button></p>}
+
+      {(loading || companies.length > 0) && <div aria-hidden="true" className={cn("hidden gap-x-6 px-5 pb-2 pt-4 text-[12px] text-muted-foreground lg:grid", columns)}><span>Company</span><span>Compensation</span><span>Eligibility</span><span>Apply by</span>{canView && <span>Applications</span>}<span>Status</span></div>}
+      <section aria-label="Company list" aria-busy={loading}>
+        {loading ? <div role="status" className="grid gap-1.5"><span className="sr-only">Loading companies…</span>{Array.from({ length: 6 }, (_, index) => <div key={index} className="flex items-center gap-4 rounded-xl bg-card p-5"><Skeleton className="h-12 w-12 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-32" /></div></div>)}</div>
+          : companies.length > 0 ? <ul className="grid gap-1.5">{companies.map(company => <AdminDriveRow key={company._id} company={company} user={user} most={most} now={now} columns={columns} />)}</ul>
+            : !list.error && <div className="rounded-xl bg-card px-6 py-20 text-center"><h2 className="text-[24px] font-normal tracking-[-0.02em]">{changed ? "No companies match these filters" : "No companies yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try removing a filter or two." : canManage ? "Create a drive to add the first one." : "Companies appear here once a drive is published."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show all companies</button>}</div>}
+      </section>
+      {!loading && (list.data?.pages || 1) > 1 && <Pagination data={list.data} page={page} onPage={next => { setPage(next); window.scrollTo({ top: 0 }); }} loading={loading} label="companies" />}
+    </main>
+  </div>;
 }

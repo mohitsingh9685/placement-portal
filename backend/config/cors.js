@@ -1,6 +1,6 @@
 export function allowedOrigins(env = process.env) {
   return new Set([
-    ...(env.NODE_ENV !== "production" ? ["http://localhost:5173"] : []),
+    ...(env.NODE_ENV !== "production" ? ["http://localhost:5175"] : []),
     ...(env.CLIENT_URL ? [env.CLIENT_URL.replace(/\/$/, "")] : []),
   ]);
 }

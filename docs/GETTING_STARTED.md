@@ -63,7 +63,7 @@ Configure these files as follows:
 | Setting | Requirement |
 | --- | --- |
 | `MONGO_URI` | Name the intended development database explicitly; use a replica set. |
-| `CLIENT_URL` | `http://localhost:5173` locally, without a path or trailing slash. |
+| `CLIENT_URL` | `http://localhost:5175` locally, without a path or trailing slash. |
 | `GOOGLE_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID` | The same Google web client ID in both applications. |
 | `ACCESS_TOKEN_SECRET` / `REFRESH_TOKEN_SECRET` | Two different random secrets, at least 32 characters each. |
 | `VITE_API_URL` | `http://localhost:9000/api` for the local API. |
@@ -97,7 +97,7 @@ npm run backend
 npm run frontend
 ```
 
-Open `http://localhost:5173`; API health is `http://localhost:9000/health`.
+Open `http://localhost:5175`; API health is `http://localhost:9000/health`.
 Using the repository owner's existing `.env` can connect to real Atlas data.
 Check the selected environment before creating, editing or deleting records.
 

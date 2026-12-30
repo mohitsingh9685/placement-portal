@@ -1,17 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import API from "../api/axios";
 import Navbar from "./Navbar";
 import DriveDocuments from "./DriveDocuments";
-import Field, { editorButton } from "./DriveEditorField";
+import Field from "./DriveEditorField";
 import DriveRoleEditor from "./DriveRoleEditor";
+import BackLink from "./BackLink.jsx";
+import CheckRow from "./CheckRow.jsx";
+import DeadlineTicks from "./DeadlineTicks.jsx";
+import DriveStatus from "./DriveStatus.jsx";
+import SaveBar from "./SaveBar.jsx";
+import { ArrowUpRight, Clock, Plus } from "./icons.js";
+import { focusRing, outlineButton, page, panel, primaryButton, secondaryButton } from "./styles.js";
+import { Skeleton } from "./ui/skeleton.jsx";
+import { cn } from "@/lib/utils";
 import useAcademicPrograms from "../hooks/useAcademicPrograms.js";
-import { newRole, emptyDrive, editorFromGraph, drivePayload, splitDeadlineInput, joinDeadlineInput } from "../utils/driveEditor";
+import { newRole, emptyDrive, deadlineInputIssue, fromIndiaInput, editorFromGraph, drivePayload, splitDeadlineInput, joinDeadlineInput } from "../utils/driveEditor";
+import { formatCompensation } from "../utils/compensation.js";
+import { plural, timeUntil } from "../utils/overview.js";
 import { driveEditorIssue, roleEditorIssue } from "../utils/driveEditorValidation.js";
 import { queueDriveDocuments, retainPendingRoleDocuments, saveDriveWithDocuments, uploadDriveDocument } from "../utils/driveDocumentUploads.js";
 
-const outline = "rounded-lg border border-white/15 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40";
+const heading = "text-[14px] leading-5 text-muted-foreground";
 export default function DriveEditor({ id }) {
   const { programs, error: programsError, retry } = useAcademicPrograms();
   const navigate = useNavigate(), location = useLocation(), main = useRef(null), actionRunning = useRef(false);
@@ -19,14 +30,13 @@ export default function DriveEditor({ id }) {
   const [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
   const [selectedRole, setSelectedRole] = useState(() => Number.isInteger(location.state?.roleIndex) ? Math.max(0, location.state.roleIndex) : 0);
   const [roleOpen, setRoleOpen] = useState(Number.isInteger(location.state?.roleIndex));
-  const [roleTab, setRoleTab] = useState("details"), [roundPage, setRoundPage] = useState(0), [rolePage, setRolePage] = useState(0);
+  const [roleTab, setRoleTab] = useState("details"), [now] = useState(() => Date.now());
   const [issue, setIssue] = useState(null);
   const [pendingDocuments, setPendingDocuments] = useState([]);
   const pendingCount = pendingDocuments.length + form.roles.reduce((count, role) => count + (role.pendingDocuments?.length || 0), 0);
   const unsaved = dirty || pendingCount > 0;
   const deadline = splitDeadlineInput(form.registrationDeadline);
   const activeRole = Math.max(0, Math.min(selectedRole, form.roles.length - 1));
-  const pages = Math.max(1, Math.ceil(form.roles.length / 3)), currentPage = Math.min(rolePage, pages - 1);
   const activeCount = form.roles.filter(role => role.isActive !== false).length;
   const accept = data => { setGraph(data); setForm(current => editorFromGraph({ ...data, roles: retainPendingRoleDocuments(data.roles, current.roles) })); setDirty(false); };
   useEffect(() => { if (!id) return; let active = true;
@@ -41,19 +51,19 @@ export default function DriveEditor({ id }) {
   }, [pendingCount]);
   const change = values => { setForm(current => ({ ...current, ...values })); setDirty(true); setMessage(""); setIssue(null); setError(""); };
   const roleChange = values => change({ roles: form.roles.map((role, i) => i === activeRole ? { ...role, ...values } : role) });
-  function openRole(index) { setSelectedRole(index); setRoleOpen(true); setRoleTab("details"); setRoundPage(0); setIssue(null); setError(""); }
-  function selectRole(index) { setSelectedRole(index); setRoundPage(0); setIssue(null); setError(""); }
-  function addRole() { change({ roles: [...form.roles, newRole()] }); openRole(form.roles.length); setRolePage(Math.floor(form.roles.length / 3)); }
+  function openRole(index) { setSelectedRole(index); setRoleOpen(true); setRoleTab("details"); setIssue(null); setError(""); }
+  function selectRole(index) { setSelectedRole(index); setIssue(null); setError(""); }
+  function addRole() { change({ roles: [...form.roles, newRole()] }); openRole(form.roles.length); }
   function removeRole() {
     const role = form.roles[activeRole];
     if (graph?.drive.status === "PUBLISHED" && activeCount === 1 && role.isActive !== false) { setError("Keep at least one active role, or close applications before removing it."); return; }
     if (role._id) roleChange({ isActive: false, pendingDocuments: [] });
-    else { change({ roles: form.roles.filter((_, i) => i !== activeRole) }); setSelectedRole(Math.max(0, activeRole - 1)); setRoundPage(0); if (form.roles.length === 1) setRoleOpen(false); }
+    else { change({ roles: form.roles.filter((_, i) => i !== activeRole) }); setSelectedRole(Math.max(0, activeRole - 1)); if (form.roles.length === 1) setRoleOpen(false); }
   }
   function revealIssue(next) {
     flushSync(() => {
       setIssue(next);
-      if (next.scope === "role") { setSelectedRole(next.roleIndex); setRoleTab(next.tab); setRoundPage(Math.floor((next.roundIndex || 0) / 5)); setRoleOpen(true); }
+      if (next.scope === "role") { setSelectedRole(next.roleIndex); setRoleTab(next.tab); setRoleOpen(true); }
     });
     if (next.scope !== "role") main.current?.querySelector(`[data-editor-field="${next.field}"]`)?.focus();
   }
@@ -95,7 +105,7 @@ export default function DriveEditor({ id }) {
   function attachments(roleIndex = null) {
     const role = roleIndex === null ? null : form.roles[roleIndex], roleId = role?._id;
     const target = role ? graph?.roles.find(saved => saved._id === roleId) : graph?.drive;
-    return <DriveDocuments key={role ? `role:${roleIndex}` : "shared"} compact stacked={!role} pageSize={role ? 5 : 2} disabledMessage={role?.isActive === false ? "Restore this role to add documents." : "Updating documents…"} companyId={graph?._id} documents={target?.attachments} history={target?.retiredAttachments} manage disabled={busy || role?.isActive === false} savedActionsDisabled={unsaved}
+    return <DriveDocuments key={role ? `role:${roleIndex}` : "shared"} disabledMessage={role?.isActive === false ? "Restore this role to add documents." : "Updating documents…"} companyId={graph?._id} documents={target?.attachments} history={target?.retiredAttachments} manage disabled={busy || role?.isActive === false} savedActionsDisabled={unsaved}
       pendingFiles={role ? role.pendingDocuments || [] : pendingDocuments} onRemovePending={file => updatePendingDocuments(roleIndex, current => current.filter(pending => pending !== file))}
       title={role ? "Documents for this role" : "Shared documents"}
       onUpload={(files, replaceId) => !replaceId ? selectDocuments(files, roleIndex, target) : run(async () => {
@@ -107,46 +117,60 @@ export default function DriveEditor({ id }) {
       })}
       onRemove={documentId => run(async () => { const query = new URLSearchParams({ revision: graph.drive.revision, ...(roleId ? { roleId } : {}) }); const { data } = await API.delete(`/company/${graph._id}/drive/documents/${documentId}?${query}`); accept(data); setMessage("Document removed from the current listing."); })} />;
   }
-  if (loading) return <div className="premium-shell min-h-screen"><Navbar wide /><p className="p-10 text-slate-300">Loading drive…</p></div>;
-  return <div className="premium-shell drive-editor-shell min-h-screen lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden"><div className="shrink-0"><Navbar wide /></div>
-    <main ref={main} className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 text-slate-100 sm:px-6 lg:px-8">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><h1 className="text-2xl font-bold tracking-tight">{graph ? "Edit placement drive" : "Create placement drive"}</h1><span className="rounded-full border border-cyan-300/15 bg-cyan-400/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-200">{graph?.drive.status || "DRAFT"}</span></div>
-        {(!id || graph) && <div className="flex flex-wrap items-center gap-3">{unsaved && <span className="text-xs text-amber-200">Unsaved changes</span>}{graph && <button type="button" className={outline} disabled={busy || unsaved} title={unsaved ? "Save changes first" : undefined} onClick={() => status(graph.drive.status === "PUBLISHED" ? "CLOSED" : "PUBLISHED")}>{graph.drive.status === "PUBLISHED" ? "Close applications" : graph.drive.status === "CLOSED" ? "Reopen drive" : "Publish drive"}</button>}<button type="submit" form="drive-editor-form" className={editorButton} disabled={busy || !programs.length}>{busy ? "Saving…" : graph ? "Save changes" : "Save draft"}</button></div>}
+  const closes = !deadlineInputIssue(form.registrationDeadline) && fromIndiaInput(form.registrationDeadline), isOpen = closes && new Date(closes) > now;
+  const canEdit = !id || graph, published = graph?.drive.status === "PUBLISHED";
+  const invalid = name => issue?.scope === "drive" && issue.field === name;
+  const barMessage = issue?.scope === "drive" ? issue.message : error && !roleOpen ? error : unsaved ? "Unsaved changes" : message || (graph ? "All changes saved" : "Nothing is visible to students until you publish");
+  const reloadSaved = () => graph && !id ? window.location.assign(`/admin/edit-company/${graph._id}`) : window.location.reload();
+  if (loading) return <div className="app-shell"><Navbar /><main className={page} role="status"><span className="sr-only">Loading drive…</span><Skeleton className="mt-16 h-12 w-72 max-w-full" /><div className="mt-8 grid gap-1.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,31%)]"><Skeleton className="h-96 rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div></main></div>;
+  return <div className="app-shell"><Navbar />
+    <main ref={main} className={page}>
+      <BackLink to="/admin/companies" onClick={event => { if (unsaved && !window.confirm("Leave without saving? Your changes will be lost.")) event.preventDefault(); }}>All companies</BackLink>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5 pb-7 pt-6">
+        <div className="min-w-0 max-w-full"><p className="flex flex-wrap items-center gap-3 text-[13px] leading-5">{graph ? <><DriveStatus company={graph} now={now} className="text-[13px]" />Edit drive</> : "New drive"}</p><h1 className={cn("mt-3 break-words text-[40px] font-normal leading-none tracking-[-0.035em] sm:text-[52px]", !form.companyName && "text-tick")}>{form.companyName || (id && !graph ? "Drive" : "Company name")}</h1></div>
+        {graph && <div className="flex flex-wrap gap-1.5"><Link to={`/admin/company/${graph._id}/applications${graph.roles.length === 1 ? `?roleId=${graph.roles[0]._id}` : ""}`} className={outlineButton}>Applicants</Link><button type="button" className={cn(published ? outlineButton : primaryButton, !published && "bg-brand text-brand-foreground")} disabled={busy || unsaved} title={unsaved ? "Save changes first" : undefined} onClick={() => status(published ? "CLOSED" : "PUBLISHED")}>{published ? "Close applications" : graph.drive.status === "CLOSED" ? "Reopen drive" : "Publish drive"}</button></div>}
       </header>
-      {(error && !roleOpen) && <p role="alert" className="shrink-0 rounded-lg border border-red-400/25 bg-red-950/60 px-3 py-2 text-sm">{error} <button type="button" className="ml-3 underline" onClick={() => graph && !id ? window.location.assign(`/admin/edit-company/${graph._id}`) : window.location.reload()}>Reload saved version</button></p>}
-      {issue?.scope === "drive" && <p role="alert" className="shrink-0 text-sm text-amber-200">{issue.message}</p>}
-      {message && <p role="status" className="shrink-0 text-sm text-emerald-300">{message}</p>}
-      {programsError && <p role="alert" className="text-sm text-amber-200">{programsError} <button type="button" className="underline" onClick={retry}>Retry</button></p>}
-      {id && !graph ? <p>Unable to load this drive.</p> : <>
-        <form id="drive-editor-form" noValidate onSubmit={save} className="min-h-0 lg:flex lg:flex-1 lg:flex-col">
-          <fieldset disabled={busy} className="flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-slate-900/75">
-            <div className="shrink-0 border-b border-white/10 px-5 py-3"><h2 className="font-semibold">Company & drive</h2></div>
-            <div className="grid min-h-0 flex-1 gap-5 p-5 lg:grid-cols-[minmax(340px,1fr)_minmax(0,1.6fr)]">
-              <div className="grid min-h-0 content-start gap-3 lg:overflow-y-auto lg:pr-1">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                  <Field label="Company name" field="companyName" maxLength={200} value={form.companyName} onChange={companyName => change({ companyName })} placeholder="Enter company name" />
-                  <Field label="Drive title" field="title" maxLength={200} value={form.title} onChange={title => change({ title })} placeholder="Graduate hiring 2027" />
+      {programsError && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{programsError} <button type="button" className="underline" onClick={retry}>Retry</button></p>}
+      {!canEdit ? <div role="alert" className={cn(panel, "py-16 text-center")}><h2 className="text-[24px] font-normal tracking-[-0.02em]">This drive couldn’t be loaded</h2><p className="mt-2 text-[14px] text-muted-foreground">{error}</p><button type="button" onClick={reloadSaved} className={cn(primaryButton, "mt-6")}>Try again</button></div> : <>
+        <form id="drive-editor-form" noValidate onSubmit={save}>
+          <fieldset disabled={busy} className="grid min-w-0 items-start gap-1.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,31%)]">
+            <div className="grid min-w-0 gap-1.5">
+              <section aria-labelledby="drive-company-heading" className={cn(panel, "space-y-5")}>
+                <h2 id="drive-company-heading" className={heading}>Company and drive</h2>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Company name" field="companyName" maxLength={200} invalid={invalid("companyName")} value={form.companyName} onChange={companyName => change({ companyName })} placeholder="Enter company name" />
+                  <Field label="Drive title" field="title" maxLength={200} invalid={invalid("title")} value={form.title} onChange={title => change({ title })} placeholder="Graduate hiring 2027" />
                 </div>
-                <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3">
-                  <Field label="Deadline date · India time" field="registrationDeadlineDate" type="date" value={deadline.date} onChange={date => change({ registrationDeadline: joinDeadlineInput(date, deadline.time) })} aria-invalid={issue?.field === "registrationDeadlineDate" || undefined} />
-                  <Field label="Time (24-hour)" field="registrationDeadlineTime" type="text" maxLength={5} autoComplete="off" placeholder="HH:MM" value={deadline.time} onChange={time => change({ registrationDeadline: joinDeadlineInput(deadline.date, time) })} aria-invalid={issue?.field === "registrationDeadlineTime" || undefined} />
-                </div>
-                <label className="flex items-center gap-2 pt-1 text-sm text-slate-300"><input type="checkbox" checked={Boolean(form.dreamOpportunity)} onChange={e => change({ dreamOpportunity: e.target.checked })} />Dream opportunity</label>
-                <div className="mt-1 border-t border-white/10 pt-3">{attachments()}</div>
-              </div>
-              <Field label="Company and drive description" field="description" multiline rows={7} value={form.description} onChange={description => change({ description })} className="flex min-h-0 flex-col" controlClassName="min-h-32 flex-1 resize-none leading-relaxed" placeholder="About the company, the opportunity, and key information for students…" />
+                <Field label="Description" field="description" multiline rows={7} invalid={invalid("description")} value={form.description} onChange={description => change({ description })} controlClassName="leading-6" placeholder="About the company, the opportunity, and key information for students…" />
+              </section>
+              <section aria-labelledby="drive-roles-heading" className={cn(panel, invalid("roles") && "ring-2 ring-inset ring-destructive")}>
+                <div className="flex items-center justify-between gap-3"><h2 id="drive-roles-heading" className={heading}>Roles<span className="ml-2 text-foreground">{activeCount}{form.roles.length > activeCount ? `, ${form.roles.length - activeCount} removed` : ""}</span></h2><button type="button" data-editor-field="roles" className={cn(secondaryButton, "-my-1")} disabled={busy || form.roles.length >= 25} onClick={addRole}><Plus weight="bold" className="h-4 w-4" />Add role</button></div>
+                {form.roles.length > 0 ? <ul className="mt-4 divide-y divide-border border-t border-border">{form.roles.map((role, index) => { const documents = (graph?.roles.find(saved => saved._id === role._id)?.attachments?.length || 0) + (role.pendingDocuments?.length || 0), removed = role.isActive === false; return <li key={role._id || index}><button type="button" aria-label={`Edit role ${index + 1}: ${role.title || "New role"}`} aria-haspopup="dialog" disabled={busy} onClick={() => openRole(index)} className={cn("group grid w-full grid-cols-[minmax(0,1fr)_40px] items-center gap-x-6 gap-y-2 rounded py-5 text-left sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_40px]", focusRing, removed && "text-muted-foreground")}>
+                  <span className="min-w-0"><span className="block truncate text-[20px] leading-7 tracking-[-0.015em]" title={role.title}>{role.title || "New role"}</span><span className="block truncate text-[13px] leading-5 text-muted-foreground">{removed ? "Removed from new applications" : [role.jobType, role.location || "Location not set"].filter(Boolean).join(" · ")}</span></span>
+                  <span className="min-w-0 text-[14px] leading-5 max-sm:col-start-1 max-sm:row-start-2"><span className="block truncate">{formatCompensation(role)}</span><span className="block truncate text-[13px] text-muted-foreground">{[plural(role.stages.length, "round"), documents > 0 && plural(documents, "document"), role.eligibility.minCgpa && `CGPA ${role.eligibility.minCgpa}`].filter(Boolean).join(" · ")}</span></span>
+                  <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"><ArrowUpRight weight="bold" className="h-4 w-4 text-foreground" /></span>
+                </button></li>; })}</ul> : <p className="mt-4 border-t border-border py-12 text-center text-[14px] text-muted-foreground">Add a role to set job details, eligibility and recruitment rounds.</p>}
+              </section>
             </div>
+            <aside aria-label="Deadline and documents" className="grid min-w-0 gap-1.5">
+              <section aria-labelledby="drive-deadline-heading" className={panel}>
+                <h2 id="drive-deadline-heading" className={cn(heading, "flex items-center gap-2")}><Clock weight="fill" aria-hidden="true" className="h-4 w-4 text-foreground" />Applications close</h2>
+                <p aria-live="polite" className="mt-5 text-[34px] font-normal leading-none tracking-[-0.03em]">{closes ? isOpen ? timeUntil(closes, now) : "Deadline passed" : "No deadline"}</p>
+                {isOpen && <DeadlineTicks deadline={closes} now={now} className="mt-5 h-5 justify-between" />}
+                <div className="mt-6 grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3">
+                  <Field label="Date" field="registrationDeadlineDate" type="date" value={deadline.date} onChange={date => change({ registrationDeadline: joinDeadlineInput(date, deadline.time) })} invalid={invalid("registrationDeadlineDate")} />
+                  <Field label="Time (24-hour)" field="registrationDeadlineTime" type="text" maxLength={5} autoComplete="off" placeholder="HH:MM" value={deadline.time} onChange={time => change({ registrationDeadline: joinDeadlineInput(deadline.date, time) })} invalid={invalid("registrationDeadlineTime")} />
+                </div>
+                <p className="mt-2 text-[13px] leading-5 text-muted-foreground">India time</p>
+              </section>
+              <section aria-label="Drive options" className={panel}><CheckRow label="Dream opportunity" hint="Placed students may still apply when the college rules allow dream drives." checked={form.dreamOpportunity} onChange={dreamOpportunity => change({ dreamOpportunity })} /></section>
+              <div className={panel}>{attachments()}</div>
+            </aside>
           </fieldset>
         </form>
-        <section aria-labelledby="drive-roles-heading" className="shrink-0 rounded-2xl border border-white/10 bg-slate-900/75 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-baseline gap-2"><h2 id="drive-roles-heading" className="font-semibold">Roles</h2><span className="text-xs text-slate-400">{activeCount} active{form.roles.length > activeCount ? ` · ${form.roles.length - activeCount} removed` : ""}</span></div><div className="flex items-center gap-3">{pages > 1 && <div className="flex items-center gap-2 text-xs text-slate-400"><button type="button" aria-label="Previous roles" className="h-8 w-8 rounded-lg border border-white/10 disabled:opacity-30" disabled={currentPage === 0} onClick={() => setRolePage(currentPage - 1)}>←</button><span>{currentPage + 1} / {pages}</span><button type="button" aria-label="Next roles" className="h-8 w-8 rounded-lg border border-white/10 disabled:opacity-30" disabled={currentPage === pages - 1} onClick={() => setRolePage(currentPage + 1)}>→</button></div>}<button type="button" data-editor-field="roles" className={editorButton} disabled={busy || form.roles.length >= 25} onClick={addRole}>+ Add role</button></div></div>
-          <div className={`grid gap-3 ${form.roles.length === 1 ? "" : form.roles.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"}`}>{form.roles.slice(currentPage * 3, currentPage * 3 + 3).map((role, offset) => { const index = currentPage * 3 + offset; return <button type="button" key={role._id || index} aria-label={`Edit role ${index + 1}: ${role.title || "New role"}`} disabled={busy} onClick={() => openRole(index)} className={`group min-w-0 rounded-xl border bg-slate-950/35 px-4 py-3 text-left transition hover:border-cyan-400/35 hover:bg-cyan-400/5 ${role.isActive === false ? "border-white/5 opacity-60" : "border-white/10"}`}>
-            <div className="mb-2 flex items-center justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Role {index + 1}{role.isActive === false ? " · Removed" : !role.title ? " · Incomplete" : ""}</span><span className="text-sm text-cyan-300">Edit ↗</span></div><h3 className="truncate font-semibold group-hover:text-cyan-100" title={role.title}>{role.title || "New role"}</h3><p className="mt-1 truncate text-xs text-slate-400">{[role.jobType, role.location || "Location not set", `${role.stages.length} ${role.stages.length === 1 ? "round" : "rounds"}`].filter(Boolean).join(" · ")}</p>
-          </button>; })}{form.roles.length === 0 && <p className="rounded-xl border border-dashed border-white/15 py-5 text-center text-sm text-slate-400 md:col-span-3">Add a role to set job details, eligibility and recruitment rounds.</p>}</div>
-        </section>
+        <SaveBar message={barMessage} error={issue?.scope === "drive" || (error && !roleOpen)}>{error && !roleOpen && <button type="button" className={secondaryButton} disabled={busy} onClick={reloadSaved}>Reload saved version</button>}<button type="submit" form="drive-editor-form" className={primaryButton} disabled={busy || !programs.length}>{busy ? "Saving…" : graph ? "Save changes" : "Save draft"}</button></SaveBar>
       </>}
     </main>
-    {roleOpen && form.roles[activeRole] && <DriveRoleEditor roles={form.roles} selectedRole={activeRole} companyName={form.companyName} onSelect={selectRole} onAdd={addRole} onRemove={removeRole} onRestore={() => roleChange({ isActive: true })} onChange={roleChange} onClose={() => { setRoleOpen(false); setIssue(null); }} onDone={doneRole} busy={busy} dirty={unsaved} programs={programs} tab={roleTab} setTab={tab => { setRoleTab(tab); setIssue(null); }} roundPage={roundPage} setRoundPage={setRoundPage} issue={issue?.scope === "role" ? issue : null} error={error} documents={attachments(activeRole)} />}
+    {roleOpen && form.roles[activeRole] && <DriveRoleEditor roles={form.roles} selectedRole={activeRole} companyName={form.companyName} onSelect={selectRole} onAdd={addRole} onRemove={removeRole} onRestore={() => roleChange({ isActive: true })} onChange={roleChange} onClose={() => { setRoleOpen(false); setIssue(null); }} onDone={doneRole} busy={busy} dirty={unsaved} programs={programs} tab={roleTab} setTab={tab => { setRoleTab(tab); setIssue(null); }} issue={issue?.scope === "role" ? issue : null} error={error} documents={attachments(activeRole)} />}
   </div>;
 }

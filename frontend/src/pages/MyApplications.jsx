@@ -4,27 +4,35 @@ import usePagedQuery from "../hooks/usePagedQuery.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
 import Pagination from "../components/Pagination.jsx";
 import Navbar from "../components/Navbar.jsx";
-import ApplicationProgress from "../components/ApplicationProgress.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import StageTrack from "../components/StageTrack.jsx";
+import { ArrowLeft, ArrowUpRight, Pencil, Search } from "../components/icons.js";
+import { focusRing, iconButton, page as pageLayout, primaryButton, secondaryButton } from "../components/styles.js";
+import { Skeleton } from "../components/ui/skeleton.jsx";
 import StudentApplicationDialog from "../components/StudentApplicationDialog.jsx";
 import useAuth from "../auth/useAuth.js";
 import useNotifications from "../notifications/useNotifications.js";
 import { getGuestApplications } from "../utils/guestSession.js";
-import { applicationStatusColor } from "../utils/applicationProgress.js";
+import { applicationProgress, applicationStatusColor } from "../utils/applicationProgress.js";
+import { IN_PROGRESS, initials, plural, sumCounts } from "../utils/overview.js";
+import { cn } from "@/lib/utils";
 import { formatPortalDate, applicationStatus, mergeApplicationUpdates } from "../utils/studentExperience.js";
 
-const pageSize = 4;
+const pageSize = 8, STATUSES = ["ALL", "APPLIED", "SHORTLISTED", "INTERVIEW", "SELECTED", "OFFERED", "PLACED", "REJECTED", "WITHDRAWN"];
 
-function ApplicationCard({ application: app, guest, onOpen }) {
+function ApplicationRow({ application: app, guest, onOpen }) {
+  const progress = applicationProgress(app), companyName = app.company?.companyName || "Company";
   const pending = app.requests?.find(request => request.status === "PENDING");
-  const active = !["WITHDRAWN", "REJECTED"].includes(app.status);
-  const companyName = app.company?.companyName || "Company";
-  return <article id={`application-${app._id}`} className="grid items-center gap-4 rounded-2xl border border-white/10 bg-slate-900/75 p-4 sm:px-5 sm:py-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:gap-8">
-    <div className="min-w-0"><h2><button type="button" aria-haspopup="dialog" aria-label={`Open ${companyName} application details`} onClick={() => onOpen(app)} className="break-words rounded text-left text-lg font-bold text-slate-100 hover:text-cyan-200 focus-visible:outline-cyan-300">{companyName}</button></h2><p className="mt-1 break-words text-sm text-slate-300">{app.snapshot?.roleTitle || app.role?.title || app.company?.role || "Role"}</p><p className="mt-1 text-xs text-slate-500">Applied {formatPortalDate(app.appliedAt)}</p></div>
-    <ApplicationProgress application={app} />
-    <div className="flex flex-wrap items-center gap-2"><button type="button" aria-haspopup="dialog" aria-label={`View ${companyName} application details`} onClick={() => onOpen(app)} className="rounded-xl border border-cyan-400/25 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10">Details ↗</button>
-      {!guest && active && <button type="button" disabled={Boolean(pending)} onClick={() => onOpen(app, "requests")} className="rounded-xl border border-red-400/25 px-3 py-2 text-sm font-semibold text-red-300 hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-50">{pending?.kind === "WITHDRAWAL" ? "Revoke requested" : pending ? "Request pending" : "Revoke application"}</button>}
+  const outcome = applicationStatus(app.status);
+  return <li id={`application-${app._id}`} className="group relative grid items-center gap-x-10 gap-y-5 rounded-xl bg-card p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_170px]">
+    <div className="flex min-w-0 items-center gap-4">
+      <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted text-[14px] transition-colors group-hover:bg-brand group-hover:text-brand-foreground">{initials(companyName)}</span>
+      <div className="min-w-0"><h2 className="truncate text-[17px] font-normal leading-6"><button type="button" aria-haspopup="dialog" aria-label={`Open ${companyName} application details`} onClick={() => onOpen(app)} className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-ring">{companyName}</button></h2><p className="truncate text-[13px] leading-5 text-muted-foreground">{app.snapshot?.roleTitle || app.role?.title || app.company?.role || "Role"}</p></div>
     </div>
-  </article>;
+    <div className="min-w-0"><div className="mb-2.5 flex items-baseline justify-between gap-4"><p className="truncate text-[14px] leading-5">{progress.ended ? outcome : progress.name}</p><p className="shrink-0 text-[12px] leading-5 text-muted-foreground">{progress.ended ? `Reached ${progress.name}` : progress.position || (outcome === progress.name ? "" : outcome)}</p></div><StageTrack application={app} /></div>
+    <div className="flex items-center justify-between gap-3 text-[13px] leading-5"><div><p className="text-[12px] text-muted-foreground">{pending ? "Request pending" : "Applied"}</p><p>{formatPortalDate(pending?.requestedAt || app.appliedAt).split(",")[0]}</p></div>
+      <span className="flex items-center">{!guest && !progress.ended && !pending && <button type="button" onClick={() => onOpen(app, "requests")} aria-label={`Withdraw or correct ${companyName} application`} title="Withdraw or correct" className={cn(iconButton, "relative z-10")}><Pencil weight="fill" className="h-4 w-4" /></button>}<span aria-hidden="true" className="flex h-10 w-10 items-center justify-center transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"><ArrowUpRight weight="bold" className="h-4 w-4" /></span></span></div>
+  </li>;
 }
 
 export default function MyApplications() {
@@ -47,18 +55,26 @@ export default function MyApplications() {
     list.refresh(); inbox.refresh();
   }
 
-  return <div className="premium-shell flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden"><Navbar wide /><main className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-4 text-slate-100 sm:px-6 lg:px-8">
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My applications</h1><Link to="/dashboard" className="rounded-xl border border-cyan-400/25 px-4 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10">Browse drives →</Link></header>
-    {guest && <p className="shrink-0 text-sm text-cyan-200">Demo applications · Visible only in this browser.</p>}
-    {list.error && <div role="alert" className="shrink-0 rounded-xl border border-red-400/30 p-3 text-sm">{list.error}<button onClick={list.refresh} className="ml-3 text-cyan-300 underline">Try again</button></div>}
-    {applicationId ? <Link className="shrink-0 text-sm text-cyan-300" to="/applications" onClick={() => { setSearch(""); setFilter("ALL"); setPage(1); }}>← Show all applications</Link> : <section aria-label="Application filters" className="grid shrink-0 gap-3 rounded-2xl border border-white/10 bg-slate-900/55 p-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-end">
-      <label className="block max-w-md text-xs font-medium text-slate-400">Search applications<input value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Company or role" className="mt-1.5 block w-full rounded-xl border border-white/15 bg-slate-950/70 px-3 py-2 text-sm text-slate-100" /></label>
-      <div className="flex flex-wrap gap-1.5" aria-label="Application status filters">{["ALL", ...Object.keys(applicationStatusColor)].map(status => <button key={status} onClick={() => { setFilter(status); setPage(1); }} aria-pressed={filter === status} className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${filter === status ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-100" : "border-white/10 text-slate-400 hover:text-slate-100"}`}>{status === "ALL" ? "All applications" : applicationStatus(status)} ({data ? status === "ALL" ? data.totalApplications : data.counts[status] || 0 : "—"})</button>)}</div>
-    </section>}
-    <section aria-label="Your applications" aria-busy={loading} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
-      {loading ? <p role="status" className="py-12 text-center text-sm text-slate-400">Loading applications…</p> : data?.applications.length === 0 ? <p className="rounded-2xl border border-white/10 p-5 text-sm text-slate-400">No applications match this view.</p> : data?.applications.map(app => <ApplicationCard key={app._id} application={app} guest={guest} onOpen={openApplication} />)}
+  const choose = status => { setFilter(status); setPage(1); };
+  const reset = () => { setSearch(""); choose("ALL"); };
+  return <div className="app-shell"><Navbar /><main className={pageLayout}>
+    <PageHeader title="Applications" kicker={guest ? "Guest demo. Kept only in this browser tab" : data ? `${plural(sumCounts(data.counts, IN_PROGRESS), "application")} in progress` : ""}>
+      {!applicationId && <label className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border px-3 focus-within:ring-2 focus-within:ring-ring max-sm:flex-1"><Search weight="bold" aria-hidden="true" className="h-4 w-4" /><span className="sr-only">Search applications</span><input type="search" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Company or role" className="h-10 w-full min-w-0 bg-transparent sm:w-[190px] text-[14px] outline-none" /></label>}
+      <Link to="/drives" className={primaryButton}>Browse drives</Link>
+    </PageHeader>
+
+    {list.error && <div role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{list.error}<button type="button" onClick={list.refresh} className="ml-3 underline">Try again</button></div>}
+    {applicationId ? <Link className="mb-4 inline-flex items-center gap-2 text-[13px] hover:underline" to="/applications" onClick={reset}><ArrowLeft weight="bold" className="h-3.5 w-3.5" />All applications</Link>
+      : <div role="group" aria-label="Filter by status" className="mb-1.5 grid grid-cols-3 gap-1.5 sm:grid-cols-5 xl:grid-cols-9">{STATUSES.map(status => {
+        const count = data ? status === "ALL" ? data.totalApplications : data.counts[status] || 0 : null, current = filter === status;
+        return <button key={status} type="button" onClick={() => choose(status)} aria-pressed={current} className={cn("rounded-xl p-3.5 text-left transition-colors sm:p-4", focusRing, current ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}><span className={cn("block text-[28px] leading-none tracking-[-0.03em]", !current && !count && "text-muted-foreground")}>{count ?? "–"}</span><span className={cn("mt-2 block truncate sm:mt-3 text-[13px] leading-5", !current && "text-muted-foreground")}>{status === "ALL" ? "All" : applicationStatus(status)}</span></button>;
+      })}</div>}
+    <section aria-label="Your applications" aria-busy={loading}>
+      {loading ? <div role="status" className="grid gap-1.5"><span className="sr-only">Loading applications…</span>{Array.from({ length: 4 }, (_, index) => <div key={index} className="flex items-center gap-4 rounded-xl bg-card p-5"><Skeleton className="h-12 w-12 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-32" /></div></div>)}</div>
+        : data?.applications.length ? <ul className="grid gap-1.5">{data.applications.map(app => <ApplicationRow key={app._id} application={app} guest={guest} onOpen={openApplication} />)}</ul>
+          : data && <div className="rounded-xl bg-card px-6 py-20 text-center"><h2 className="text-[24px] font-normal tracking-[-0.02em]">{data.totalApplications ? "Nothing matches" : "No applications yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{data.totalApplications ? "No application has this status or name." : "Once you apply, you can follow every round here."}</p>{data.totalApplications > 0 && <button type="button" onClick={reset} className={cn(secondaryButton, "mt-6")}>Show all</button>}</div>}
     </section>
-    {!applicationId && <div className="shrink-0 border-t border-white/10 pt-1"><Pagination data={data} page={page} onPage={setPage} loading={loading} label="applications" /></div>}
+    {!applicationId && !loading && (data?.pages || 1) > 1 && <Pagination data={data} page={page} onPage={setPage} loading={loading} label="applications" />}
   </main>
     {selected && <StudentApplicationDialog key={selected._id} application={selected} guest={guest} initialTab={selection.locationKey === location.key ? selection.tab : "progress"} onChange={updateApplication} onClose={closeApplication} />}
   </div>;

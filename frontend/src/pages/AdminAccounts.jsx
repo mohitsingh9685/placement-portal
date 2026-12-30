@@ -1,39 +1,55 @@
 import { validEmail } from "../utils/formValidation.js";
 import { useEffect, useRef, useState } from "react";
 import API from "../api/axios.js";
+import AccessMark from "../components/AccessMark.jsx";
+import CheckRow from "../components/CheckRow.jsx";
+import DetailDrawer from "../components/DetailDrawer.jsx";
+import FilterBar from "../components/FilterBar.jsx";
 import Navbar from "../components/Navbar.jsx";
+import Notice from "../components/Notice.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import Pagination from "../components/Pagination.jsx";
 import PlacementPolicyEditor from "../components/PlacementPolicyEditor.jsx";
-import StudentDetailDialog from "../components/StudentDetailDialog.jsx";
+import { ArrowUpRight, Check, Pencil, Plus } from "../components/icons.js";
+import { field, page as pageLayout, primaryButton, secondaryButton } from "../components/styles.js";
+import { Skeleton } from "../components/ui/skeleton.jsx";
 import useAuth from "../auth/useAuth.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
+import { cn } from "@/lib/utils";
+import { initials, plural } from "../utils/overview.js";
 import { canManageAdminAccount, roleLabel } from "../utils/permissions.js";
 
 const emptyForm = () => ({ name: "", email: "", role: "admin", permissions: [] });
-const input = "mt-1 block w-full min-w-0 rounded-lg border border-white/15 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-cyan-400/50 focus:outline-none disabled:opacity-60";
-const button = "rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-cyan-500 disabled:opacity-40";
-const panel = "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/75";
-const pageSize = 4;
+const pageSize = 8;
+const heading = "text-[14px] leading-5 text-muted-foreground";
+const drawerBody = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-1 sm:px-8";
 
 function PermissionDetails({ admin, permissions, onClose }) {
-  const granted = admin.role === "super_admin" ? permissions : permissions.filter(item => admin.permissions?.includes(item.key));
-  return <StudentDetailDialog labelledBy="admin-permissions-title" onClose={onClose}>
-    <header className="flex items-start justify-between gap-4 border-b border-white/10 p-5">
-      <div className="min-w-0"><h2 id="admin-permissions-title" className="text-xl font-semibold">{admin.name}</h2><p className="mt-1 break-all text-sm text-slate-400">{admin.email}</p><p className="mt-2 text-sm text-cyan-200">{roleLabel(admin.role)} · {admin.isActive === false ? "Disabled" : "Active"}</p></div>
-      <button type="button" aria-label="Close permissions" onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm">Close</button>
-    </header>
-    <div className="min-h-0 overflow-auto p-5"><h3 className="mb-3 font-semibold">Allowed permissions</h3>
-      {admin.role === "super_admin" && <p className="mb-3 text-sm text-slate-400">Full access, including admin accounts and college placement rules.</p>}
-      {granted.length ? <ul className="grid gap-2 sm:grid-cols-2">{granted.map(item => <li key={item.key} className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2 text-sm"><span aria-hidden="true" className="text-cyan-300">✓</span>{item.label}</li>)}</ul> : <p className="text-sm text-slate-400">Profile and company listings only.</p>}
+  const full = admin.role === "super_admin", allowed = item => full || admin.permissions?.includes(item.key);
+  return <DetailDrawer labelledBy="admin-permissions-title" onClose={onClose} closeLabel="Close permissions" kicker={<AccessMark disabled={admin.isActive === false} className="text-[13px]" />} title={admin.name} detail={`${roleLabel(admin.role)} · ${admin.email}`}>
+    <div className={drawerBody}>
+      <p className="text-[16px] font-light leading-7">{full ? "Full access, including admin accounts and college placement rules." : admin.permissions?.length ? `Can use ${plural(permissions.filter(allowed).length, "area")} of the portal.` : "Can see their profile and company listings only."}</p>
+      <ul aria-label="Permissions" className="mt-6 divide-y divide-border border-t border-border">{[...permissions].sort((a, b) => Number(allowed(b)) - Number(allowed(a))).map(item => <li key={item.key} className={cn("flex gap-4 py-4", !allowed(item) && "text-muted-foreground")}><span aria-hidden="true" className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px]", allowed(item) ? "bg-brand text-brand-foreground" : "bg-muted")}>{allowed(item) && <Check weight="bold" className="h-3 w-3" />}</span><div className="min-w-0 text-[15px] leading-6"><span className="sr-only">{allowed(item) ? "Allowed: " : "Not allowed: "}</span>{item.label}{item.description && <p className="text-[13px] leading-5 text-muted-foreground">{item.description}</p>}</div></li>)}</ul>
     </div>
-  </StudentDetailDialog>;
+  </DetailDrawer>;
+}
+
+function AdminRow({ admin, self, manageable, total, busy, onView, onEdit, onAccess }) {
+  const disabled = admin.isActive === false, full = admin.role === "super_admin", granted = full ? total : admin.permissions?.length || 0;
+  return <li className="group relative grid grid-cols-2 items-center gap-x-6 gap-y-3.5 rounded-xl bg-card px-5 py-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_84px_196px]">
+    <div className="col-span-2 flex min-w-0 items-center gap-4 xl:col-span-1"><span aria-hidden="true" className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-[14px]", full ? "bg-primary text-primary-foreground" : "bg-muted")}>{initials(admin.name)}</span>
+      <div className="min-w-0"><h3 className="truncate text-[16px] font-normal leading-6"><button type="button" aria-label={`View permissions for ${admin.email}`} aria-haspopup="dialog" onClick={onView} title={admin.name} className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-ring">{admin.name}{self ? " (you)" : ""}</button></h3><p title={admin.email} className="truncate text-[13px] leading-5 text-muted-foreground">{admin.email}</p></div></div>
+    <div className="min-w-0"><p className="truncate text-[14px] leading-5">{full ? "Super Admin" : granted ? `${granted} of ${total || granted} permissions` : "Listings only"}</p><span aria-hidden="true" className="mt-2 flex h-[10px] max-w-[190px] items-end gap-[3px]">{Array.from({ length: total }, (_, index) => <span key={index} className={cn("flex-1", index < granted ? "h-full bg-foreground" : "h-1/2 bg-tick")} />)}</span></div>
+    <AccessMark disabled={disabled} className="justify-self-end xl:justify-self-start" />
+    <div className={cn("relative col-span-2 flex justify-end gap-1.5 xl:col-span-1", manageable ? "z-10" : "pointer-events-none max-xl:hidden")}>{manageable ? <><button type="button" aria-label={`Edit permissions for ${admin.email}`} disabled={busy} className={cn(secondaryButton, "px-3 py-2 text-[13px]")} onClick={onEdit}><Pencil weight="fill" className="h-3.5 w-3.5" />Edit</button><button type="button" aria-label={`${disabled ? "Restore" : "Remove"} access for ${admin.email}`} disabled={busy} className={cn(secondaryButton, "whitespace-nowrap px-3 py-2 text-[13px]", !disabled && "text-destructive")} onClick={onAccess}>{disabled ? "Restore" : "Remove"}</button></> : <span className="flex h-9 items-center gap-2 text-[13px] text-muted-foreground">Protected<ArrowUpRight weight="bold" aria-hidden="true" className="h-3.5 w-3.5" /></span>}</div>
+  </li>;
 }
 
 export default function AdminAccounts() {
   const { user } = useAuth();
   const [catalog, setCatalog] = useState([]), [result, setResult] = useState(null);
   const [search, setSearch] = useState(""), [page, setPage] = useState(1), [revision, setRevision] = useState(0);
-  const [form, setForm] = useState(emptyForm), [editing, setEditing] = useState(null), [selected, setSelected] = useState(null);
+  const [form, setForm] = useState(emptyForm), [editing, setEditing] = useState(null), [selected, setSelected] = useState(null), [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const nameRef = useRef(null);
   const term = useDebouncedValue(search, 200), queryKey = JSON.stringify([term, page, revision]);
@@ -58,14 +74,16 @@ export default function AdminAccounts() {
       permissions.delete(key);
       for (const permission of catalog) if (permission.requires?.includes(key)) permissions.delete(permission.key);
     }
-    setForm({ ...form, permissions: [...permissions] });
+    change({ permissions: [...permissions] });
   }
   function edit(admin) {
     if (busy || !canManageAdminAccount(user, admin)) return;
     setEditing(admin); setForm({ name: admin.name, email: admin.email, role: admin.role, permissions: admin.permissions || [] });
-    setError(""); setNotice(""); nameRef.current?.focus();
+    setError(""); setNotice(""); setFormOpen(true);
   }
-  function cancelEdit() { setEditing(null); setForm(emptyForm()); setError(""); }
+  function add() { setEditing(null); setForm(emptyForm()); setError(""); setNotice(""); setFormOpen(true); }
+  function change(patch) { setForm(current => ({ ...current, ...patch })); setError(""); }
+  function closeForm() { setFormOpen(false); setEditing(null); setForm(emptyForm()); setError(""); }
   async function save(event) {
     event.preventDefault();
     if (busy) return;
@@ -79,7 +97,7 @@ export default function AdminAccounts() {
         ? API.patch(`/admin/accounts/${editing._id}`, { ...body, revision: editing.revision || 0 })
         : API.post("/admin/accounts", { ...body, email: form.email }));
       setNotice(editing ? "Admin updated." : "Admin added.");
-      setEditing(null); setForm(emptyForm()); setRevision(value => value + 1);
+      closeForm(); setRevision(value => value + 1);
     } catch (failure) { setError(failure.response?.data?.message || "Unable to save admin."); }
     finally { setBusy(false); }
   }
@@ -91,66 +109,42 @@ export default function AdminAccounts() {
     try {
       await API.patch(`/admin/accounts/${admin._id}`, { revision: admin.revision || 0, isActive: active });
       setNotice(active ? "Admin access restored." : "Admin access removed and sessions revoked.");
-      if (editing?._id === admin._id) { setEditing(null); setForm(emptyForm()); }
       setRevision(value => value + 1);
     } catch (failure) { setError(failure.response?.data?.message || "Unable to change admin access."); }
     finally { setBusy(false); }
   }
-  return <div className="premium-shell flex min-h-dvh flex-col text-slate-100 xl:h-dvh xl:overflow-hidden">
-    <Navbar wide />
-    <main className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
-      <header className="shrink-0"><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admins & permissions</h1></header>
-      <div className="grid min-h-0 flex-1 gap-5 xl:grid-cols-[420px_minmax(0,1fr)] 2xl:grid-cols-[480px_minmax(0,1fr)]">
-        <form id="admin-account-form" onSubmit={save} className={panel}>
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-2"><h2 className="text-lg font-semibold">{editing ? "Edit admin" : "Add an admin"}</h2><span className="text-xs text-slate-400">{editing ? "Account settings" : "New account"}</span></header>
-          <div className="min-h-0 flex-1 space-y-2 overflow-auto overscroll-contain p-4 py-2">
-            <div className="grid grid-cols-[minmax(0,1fr)_140px] gap-2">
-              <label className="text-xs font-medium text-slate-400">Full name<input ref={nameRef} className={input} required maxLength={200} autoComplete="off" value={form.name} disabled={busy} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
-              <label className="text-xs font-medium text-slate-400">Role<select className={input} value={form.role} disabled={busy} onChange={event => setForm({ ...form, role: event.target.value })}><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select></label>
-              <label className="col-span-2 text-xs font-medium text-slate-400">Google account email<input className={input} type="email" required maxLength={254} autoComplete="off" value={form.email} disabled={Boolean(editing) || busy} onChange={event => setForm({ ...form, email: event.target.value })} /></label>
-            </div>
-            {form.role === "super_admin" ? <p className="rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-3 text-sm text-cyan-100">Full access. Super Admin accounts cannot be edited or removed here.</p> : <fieldset>
-              <legend className="mb-1.5 w-full text-sm font-semibold">Permissions <span className="float-right text-xs font-normal text-slate-400">{form.permissions.length} selected</span></legend>
-              <div className="grid grid-cols-2 gap-2">{catalog.map(permission => {
-                const checked = form.permissions.includes(permission.key);
-                return <label key={permission.key} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs leading-4 transition-colors ${checked ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-100" : "border-white/10 text-slate-300 hover:bg-white/[0.03]"}`}><input type="checkbox" className="h-3.5 w-3.5 shrink-0 accent-cyan-500" checked={checked} disabled={busy} onChange={event => togglePermission(permission.key, event.target.checked)} /><span>{permission.label}</span></label>;
-              })}</div>
-              {!catalog.length && <p className="text-sm text-slate-400">{listError ? "Permissions unavailable. Retry loading accounts." : "Loading permissions…"}</p>}
-              {!form.permissions.length && <p className="mt-1 text-xs text-slate-500">Without permissions: profile and company listings.</p>}
-            </fieldset>}
-            {error && <p role="alert" className="rounded-lg bg-red-400/10 p-3 text-xs text-red-200">{error}</p>}
-          </div>
-          <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 p-3 px-4"><button className={button} disabled={busy || !catalog.length}>{busy ? "Saving…" : editing ? "Save changes" : "Add admin"}</button>{editing && <button type="button" disabled={busy} onClick={cancelEdit} className="rounded-lg border border-white/15 px-3 py-2 text-sm">Cancel</button>}</footer>
-        </form>
-
-        <div className="flex min-h-0 min-w-0 flex-col gap-4">
-          <section aria-labelledby="administrator-accounts-title" className={`${panel} flex-1`}>
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-2">
-              <div className="flex items-center gap-2"><h2 id="administrator-accounts-title" className="text-lg font-semibold">Administrator accounts</h2><span className="rounded-full bg-cyan-400/10 px-2 py-0.5 text-xs font-medium text-cyan-200">{loading ? "…" : data?.total ?? "—"}</span></div>
-              <label className="w-full sm:w-52"><span className="sr-only">Search admins</span><input className={`${input} !mt-0`} value={search} maxLength={200} placeholder="Search name or email" onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
-            </header>
-            {notice && <div role="status" className="mx-4 mt-2 flex shrink-0 items-start justify-between gap-3 rounded-lg bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200"><span>{notice}</span><button type="button" aria-label="Dismiss admin update" onClick={() => setNotice("")}>×</button></div>}
-            {listError && <p role="alert" className="m-4 text-sm text-red-200">{listError} <button type="button" onClick={() => setRevision(value => value + 1)} className="ml-2 text-cyan-300 underline">Try again</button></p>}
-            <div aria-busy={loading} className="min-h-0 flex-1 overflow-auto overscroll-contain">
-              <table className="w-full min-w-[610px] table-fixed text-left text-xs">
-                <caption className="sr-only">Administrator accounts and access</caption><colgroup><col className="w-[36%]" /><col className="w-[23%]" /><col className="w-[13%]" /><col className="w-[28%]" /></colgroup>
-                <thead className="sticky top-0 z-10 bg-slate-900 text-slate-400"><tr>{["Admin", "Role / permissions", "Access", "Actions"].map(label => <th key={label} scope="col" className="px-4 py-1.5 font-medium">{label}</th>)}</tr></thead>
-                <tbody>{loading ? <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400"><span role="status">Loading admins…</span></td></tr> : data?.admins.map(admin => <tr key={admin._id} className={`border-t border-white/[0.06] ${editing?._id === admin._id ? "bg-cyan-400/5" : "hover:bg-white/[0.02]"}`}>
-                  <td className="px-4 py-1.5"><p className="truncate text-sm font-medium" title={admin.name}>{admin.name}{String(admin._id) === String(user._id) ? " (you)" : ""}</p><p className="mt-0.5 truncate text-slate-400" title={admin.email}>{admin.email}</p></td>
-                  <td className="px-4 py-1.5"><p className="font-medium">{roleLabel(admin.role)}</p><button type="button" aria-label={`View permissions for ${admin.email}`} aria-haspopup="dialog" onClick={() => setSelected(admin)} className="mt-0.5 rounded text-cyan-300 hover:underline">{admin.role === "super_admin" ? "Full access" : `${admin.permissions?.length || 0} permissions`} ↗</button></td>
-                  <td className="px-4 py-1.5"><span className={`rounded-full px-2 py-1 text-[11px] ${admin.isActive === false ? "bg-red-400/10 text-red-200" : "bg-emerald-400/10 text-emerald-200"}`}>{admin.isActive === false ? "Disabled" : "Active"}</span></td>
-                  <td className="px-4 py-1.5">{canManageAdminAccount(user, admin) ? <div className="flex flex-wrap gap-x-3 gap-y-1"><button type="button" aria-label={`Edit permissions for ${admin.email}`} disabled={busy} className="rounded py-1 text-cyan-300 disabled:opacity-40" onClick={() => edit(admin)}>Edit</button><button type="button" aria-label={`${admin.isActive === false ? "Restore" : "Remove"} access for ${admin.email}`} disabled={busy} className={`rounded py-1 disabled:opacity-40 ${admin.isActive === false ? "text-emerald-300" : "text-red-300"}`} onClick={() => setAccess(admin)}>{admin.isActive === false ? "Restore access" : "Remove access"}</button></div> : <span className="text-slate-500">Protected account</span>}</td>
-                </tr>)}
-                {!loading && !listError && !data?.admins.length && <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">No admins match your search.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-            <footer className="shrink-0 border-t border-white/10 px-4 pb-3"><Pagination data={data} page={page} onPage={setPage} loading={loading || Boolean(listError)} label="admins" compact /></footer>
-          </section>
-          {user.role === "super_admin" && <PlacementPolicyEditor />}
-        </div>
+  return <div className="app-shell"><Navbar />
+    <main className={pageLayout}>
+      <PageHeader title="Admins" kicker={data ? `${plural(data.total, "account")}${term ? " found" : ""}` : ""}><button type="button" onClick={add} className={cn(primaryButton, "bg-brand text-brand-foreground max-sm:w-full")}><Plus weight="bold" className="h-4 w-4" />Add admin</button></PageHeader>
+      {error && !formOpen && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{error}</p>}
+      {notice && <Notice onDismiss={() => setNotice("")}>{notice}</Notice>}
+      <div className={cn("grid items-start gap-1.5", user.role === "super_admin" && "lg:grid-cols-[minmax(0,1fr)_minmax(320px,31%)]")}>
+        <section aria-label="Administrator accounts" className="min-w-0">
+          <FilterBar label="Admin filters" search={search} maxLength={200} onSearch={value => { setSearch(value); setPage(1); }} placeholder="Name or email" className="mb-1.5" />
+          {listError && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{listError} <button type="button" onClick={() => setRevision(value => value + 1)} className="ml-2 underline">Try again</button></p>}
+          <div aria-busy={loading}>{loading ? <div role="status" className="grid gap-1.5"><span className="sr-only">Loading admins…</span>{Array.from({ length: 4 }, (_, index) => <div key={index} className="flex items-center gap-4 rounded-xl bg-card px-5 py-4"><Skeleton className="h-12 w-12 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-52" /></div></div>)}</div>
+            : data?.admins.length > 0 ? <ul className="grid gap-1.5">{data.admins.map(admin => <AdminRow key={admin._id} admin={admin} self={String(admin._id) === String(user._id)} manageable={canManageAdminAccount(user, admin)} total={catalog.length} busy={busy} onView={() => setSelected(admin)} onEdit={() => edit(admin)} onAccess={() => setAccess(admin)} />)}</ul>
+              : !listError && <p className="rounded-xl bg-card px-6 py-16 text-center text-[14px] text-muted-foreground">No admins match your search.</p>}</div>
+          {(data?.pages || 1) > 1 && <Pagination data={data} page={page} onPage={setPage} loading={loading || Boolean(listError)} label="admins" />}
+        </section>
+        {user.role === "super_admin" && <PlacementPolicyEditor />}
       </div>
     </main>
+    {formOpen && <DetailDrawer labelledBy="admin-form-title" busy={busy} onClose={closeForm} closeLabel="Close admin form" kicker={editing ? editing.email : "New account"} title={editing ? "Edit admin" : "Add an admin"}>
+      <form id="admin-account-form" noValidate onSubmit={save} className={drawerBody}><fieldset disabled={busy} className="space-y-7">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label className="block text-[13px] leading-5">Full name<input ref={nameRef} className={cn(field, "mt-1.5")} required maxLength={200} autoComplete="off" value={form.name} onChange={event => change({ name: event.target.value })} /></label>
+          <label className="block text-[13px] leading-5">Google account email<input className={cn(field, "mt-1.5")} type="email" required maxLength={254} autoComplete="off" value={form.email} disabled={Boolean(editing)} onChange={event => change({ email: event.target.value })} /></label>
+        </div>
+        <fieldset><legend className="text-[13px] leading-5">Role</legend><div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">{[["admin", "Admin", "Only what you allow below."], ["super_admin", "Super Admin", "Everything, including other admins."]].map(([key, name, hint]) => <label key={key} className={cn("cursor-pointer rounded-lg p-4 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card", form.role === key ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-border")}><input type="radio" name="admin-role" value={key} checked={form.role === key} onChange={() => change({ role: key })} className="sr-only" /><span className="block text-[15px] leading-5">{name}</span><span className={cn("mt-1 block text-[13px] leading-5", form.role === key ? "opacity-75" : "text-muted-foreground")}>{hint}</span></label>)}</div></fieldset>
+        {form.role === "super_admin" ? <p className="rounded-lg bg-warning/10 p-4 text-[14px] leading-5">Super Admin accounts can’t be edited or removed here afterwards.</p> : <fieldset className="border-t border-border pt-6">
+          <legend className="sr-only">Permissions</legend><div className="flex items-baseline justify-between gap-3"><h3 className={heading}>Permissions</h3><span aria-live="polite" className="text-[13px]">{form.permissions.length} of {catalog.length}</span></div>
+          <div className="mt-2 divide-y divide-border">{catalog.map(permission => <CheckRow key={permission.key} className="py-3.5" label={permission.label} hint={permission.description} checked={form.permissions.includes(permission.key)} onChange={checked => togglePermission(permission.key, checked)} />)}</div>
+          {!catalog.length && <p className="mt-3 text-[14px] text-muted-foreground">{listError ? "Permissions unavailable. Retry loading accounts." : "Loading permissions…"}</p>}
+        </fieldset>}
+      </fieldset></form>
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-8"><p role={error ? "alert" : undefined} className={cn("min-w-0 flex-1 basis-52 text-[13px] leading-5", error ? "text-destructive" : "text-muted-foreground")}>{error || (form.role === "admin" && !form.permissions.length ? "Without permissions they see their profile and company listings." : "")}</p><div className="flex gap-1.5"><button type="button" disabled={busy} onClick={closeForm} className={secondaryButton}>Cancel</button><button form="admin-account-form" className={primaryButton} disabled={busy || !catalog.length}>{busy ? "Saving…" : editing ? "Save changes" : "Add admin"}</button></div></footer>
+    </DetailDrawer>}
     {selected && <PermissionDetails admin={selected} permissions={catalog} onClose={() => setSelected(null)} />}
   </div>;
 }

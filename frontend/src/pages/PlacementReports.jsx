@@ -1,128 +1,145 @@
 import { useState } from "react";
+import FilterSelect from "../components/FilterSelect.jsx";
 import Navbar from "../components/Navbar.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import Pagination from "../components/Pagination.jsx";
-import ResetFiltersButton from "../components/ResetFiltersButton.jsx";
+import Segmented from "../components/Segmented.jsx";
+import { BigNumber, Gauge, SegmentBar, Stat, TickColumns } from "../components/overview/Charts.jsx";
+import Panel from "../components/overview/Panel.jsx";
+import { GraduationCap, Handshake, PaperPlane, UserCircle } from "../components/icons.js";
+import { outlineButton, page as pageLayout, panel, secondaryButton } from "../components/styles.js";
+import { Skeleton } from "../components/ui/skeleton.jsx";
 import usePagedQuery from "../hooks/usePagedQuery.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
+import { cn } from "@/lib/utils";
+import { branchLabel } from "../utils/academics.js";
+import { initials, percent, plural } from "../utils/overview.js";
 import { formatPortalDate } from "../utils/studentExperience.js";
 
-const panel = "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/75";
-const field = "mt-1 block w-full min-w-0 rounded-lg border border-white/15 bg-slate-950/60 px-3 py-2 text-sm text-slate-200 focus:border-cyan-400/50 focus:outline-none";
-const pageSize = 5;
-const metrics = [
-  ["Registered students", "students"], ["Placed students", "placed"],
-  ["Unplaced students", "unplaced"], ["Placement rate", "placementRate"],
-  ["Applications", "applications"], ["Recorded offers", "recordedOffers"],
-  ["Active offers", "activeOffers"], ["Incomplete profiles", "incompleteProfiles"],
-];
+const groupSize = 8, studentSize = 10;
+const label = "text-[12px] leading-5 text-muted-foreground lg:sr-only";
+const groupColumns = "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_72px_72px_72px_80px_80px]";
+const studentColumns = "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_72px_minmax(0,0.8fr)_88px_100px]";
+const count = value => value.toLocaleString("en-IN");
+const oneDecimal = value => Number.isInteger(value) ? 0 : 1;
 
 function Failure({ query }) {
-  return query.error && <p role="alert" className="shrink-0 rounded-lg bg-red-400/10 px-3 py-2 text-xs text-red-200">{query.error} <button type="button" className="ml-2 underline" onClick={query.refresh}>Try again</button></p>;
+  return query.error && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{query.error} <button type="button" className="ml-2 underline" onClick={query.refresh}>Try again</button></p>;
+}
+const Waiting = ({ name, rows }) => <div role="status" className="divide-y divide-border border-t border-border"><span className="sr-only">Loading {name}…</span>{Array.from({ length: rows }, (_, index) => <div key={index} className="flex items-center gap-6 py-4"><Skeleton className="h-4 w-40" /><Skeleton className="h-4 flex-1" /></div>)}</div>;
+const Empty = ({ children }) => <p className="border-t border-border py-14 text-center text-[14px] text-muted-foreground">{children}</p>;
+const Cell = ({ name, children, className }) => <div className={cn("min-w-0", className)}><dt className={label}>{name}</dt><dd className="break-words text-[14px] leading-5">{children}</dd></div>;
+
+// Placed is solid, everyone else is ticks. The bar's length is the group's size next to the largest group.
+function ShareBar({ part, whole, most, text }) {
+  return <span role="img" aria-label={text} title={text} style={{ width: `${Math.max(4, whole / most * 100)}%` }} className="flex h-[18px] items-end">
+    {part > 0 && <span style={{ width: `${part / whole * 100}%` }} className="grow-x h-full shrink-0 bg-foreground" />}<span className="ticks h-[11px] flex-1 text-tick" />
+  </span>;
 }
 
-function Table({ columns, rows, label }) {
-  return <table className="w-full min-w-[520px] table-fixed text-left text-xs">
-    <caption className="sr-only">{label}</caption>
-    <colgroup>{columns.map(({ label: name, width }) => <col key={name} style={{ width }} />)}</colgroup>
-    <thead className="sticky top-0 z-10 bg-slate-900 text-[11px] text-slate-400"><tr>{columns.map(({ label: name, title, numeric }) => <th key={name} scope="col" title={title} className={`border-b border-white/10 px-2 py-1 font-medium ${numeric ? "text-center" : "text-left"}`}>{name}</th>)}</tr></thead>
-    <tbody>{rows.map(row => <tr key={JSON.stringify(row._id)} className="border-b border-white/[0.06] last:border-0 hover:bg-white/[0.02]">{columns.map(({ label: name, value, numeric }) => <td key={name} className={`break-words px-2 py-1 ${numeric ? "text-center tabular-nums" : "text-left"}`}>{value(row)}</td>)}</tr>)}</tbody>
-  </table>;
+function GroupRow({ row, group, most }) {
+  const company = group === "company", whole = company ? row.applicants : row.students;
+  const name = company ? row.companyName : group === "branch" ? row._id.branch ? branchLabel(row._id.branch) : "Branch not supplied" : row._id.year ? `Class of ${row._id.year}` : "Year not supplied";
+  return <li className={cn("grid grid-cols-3 items-center gap-x-6 gap-y-3 py-4", groupColumns)}>
+    <div className="col-span-3 min-w-0 lg:col-span-1"><h3 className="break-words text-[15px] font-normal leading-5">{name}</h3>{group === "branch" && row._id.course !== row._id.branch && <p className="text-[13px] leading-5 text-muted-foreground">{row._id.course || "Course not supplied"}</p>}{company && <p className="text-[13px] leading-5 text-muted-foreground">{plural(row.applications, "application")}</p>}</div>
+    <div className="col-span-3 lg:col-span-1">{whole > 0 ? <ShareBar part={row.placed} whole={whole} most={most} text={`${name}: ${count(row.placed)} of ${count(whole)} placed`} /> : <span className="text-[13px] text-muted-foreground">{company ? "No applicants" : "No students"}</span>}</div>
+    <dl className="contents">
+      <Cell name={company ? "Applicants" : "Students"}>{count(whole)}</Cell><Cell name={company ? "Placed here" : "Placed"}>{count(row.placed)}</Cell>
+      <Cell name="Rate">{company ? `${percent(row.placed, whole)}%` : `${row.placementRate}%`}</Cell>
+      <Cell name="Recorded offers">{count(row.recordedOffers)}</Cell><Cell name="Active offers">{count(row.activeOffers)}</Cell>
+    </dl>
+  </li>;
 }
 
-function ReportTable({ query, loading, columns, rows, label }) {
-  return <div aria-busy={loading} className="min-h-0 flex-1 overflow-auto overscroll-contain px-2">
-    <Failure query={query} />
-    {loading ? <p role="status" className="px-3 py-10 text-center text-sm text-slate-400">Loading {label.toLowerCase()}…</p>
-      : !query.error && <><Table columns={columns} rows={rows || []} label={label} />{!rows?.length && <p className="px-3 py-10 text-center text-sm text-slate-400">No records match these filters.</p>}</>}
-  </div>;
+function Totals({ query }) {
+  const data = query.data;
+  if (query.error) return <Failure query={query} />;
+  if (!data) return <div role="status" className="mb-1.5 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-4"><span className="sr-only">Loading totals…</span>{Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-[250px] rounded-xl" />)}</div>;
+  const complete = data.students - data.incompleteProfiles, share = percent(complete, data.students);
+  const offers = [["issued", "Issued", "ink"], ["accepted", "Accepted", "brand"], ["joined", "Joined", "brand"], ["declined", "Declined", "soft"], ["revoked", "Revoked", "soft"]];
+  return <section aria-label="Placement totals" className="mb-1.5 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-4">
+    <Panel icon={GraduationCap} title="Placement rate" className="min-h-[250px]">
+      <BigNumber value={data.placementRate} suffix="%" decimals={oneDecimal(data.placementRate)} className="mt-8 text-[44px]" />
+      <div className="mt-6 flex justify-between gap-3"><Stat value={data.placed} label="Placed" tone="brand" /><Stat value={data.unplaced} label="Unplaced" align="right" /></div>
+      <div className="mt-auto pt-3"><SegmentBar label="Registered students" total={data.students} rest="Unplaced" segments={[{ label: "Placed", value: data.placed, tone: "brand" }]} /></div>
+    </Panel>
+    <Panel icon={UserCircle} title="Registered students" className="min-h-[250px] overflow-hidden pb-3">
+      <div className="mt-4 flex justify-between gap-3"><Stat value={complete} label="Profile complete" /><Stat value={data.incompleteProfiles} label="Incomplete" align="right" /></div>
+      <div className="mx-auto mt-auto w-full max-w-[262px]"><Gauge value={share} label={`${count(data.students)} registered students, ${share}% with a complete profile`}><BigNumber value={data.students} /><p className="mb-1 mt-1 text-center text-[12px] text-muted-foreground">{share}% complete</p></Gauge></div>
+    </Panel>
+    <Panel icon={PaperPlane} title="Applications" className="min-h-[250px]">
+      <BigNumber value={data.applications} className="mt-8 text-[44px]" />
+      <div className="mt-6 flex justify-between gap-3"><Stat value={data.recordedOffers} label="Led to an offer" tone="ink" /><Stat value={data.students ? (data.applications / data.students).toFixed(1) : "—"} label="Per student" align="right" /></div>
+      <div className="mt-auto pt-3"><SegmentBar label="Applications" total={data.applications} rest="No offer" segments={[{ label: "Led to an offer", value: data.recordedOffers, tone: "ink" }]} /></div>
+    </Panel>
+    <Panel icon={Handshake} title="Offers" className="min-h-[250px]">
+      <div className="mt-4 flex justify-between gap-3"><Stat value={data.recordedOffers} label="Recorded" /><Stat value={data.activeOffers} label="Active" align="right" /></div>
+      <div className="mt-auto pt-3"><TickColumns showValues height={84} label="Offers by outcome" items={offers.map(([key, name, tone]) => ({ id: key, value: data[key], label: name, tone, tip: `${name}: ${plural(data[key], "offer")}` }))} /></div>
+    </Panel>
+  </section>;
 }
 
-const studentColumns = [
-  { label: "Student", width: "40%", value: row => <><p className="truncate text-sm font-medium" title={row.name}>{row.name || "Not supplied"}</p><p className="mt-0.5 truncate text-[11px] text-slate-400" title={row.email}>{row.email}</p></> },
-  { label: "Academics", width: "28%", value: row => <><p>{row.course || "—"} / {row.branch || "—"} · {row.passingYear || "—"}</p><p className="mt-0.5 text-[11px] text-slate-400">Roll: {row.enrollmentNo || "—"}</p></> },
-  { label: "Placement / profile", width: "22%", value: row => <><span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${row.placementStatus === "PLACED" ? "bg-emerald-400/10 text-emerald-200" : "bg-slate-700/50 text-slate-300"}`}>{row.placementStatus === "PLACED" ? "Placed" : "Unplaced"}</span><p className="mt-1 text-[11px] text-slate-400">{row.profileCompleted ? "Complete" : "Incomplete"}</p></> },
-  { label: "Active offers", width: "10%", numeric: true, value: row => row.activeOffers },
-];
-
-function ReportContent({ cohort }) {
+function ReportContent({ cohort, overview }) {
   const [group, setGroup] = useState("branch"), [groupPage, setGroupPage] = useState(1), [companySearch, setCompanySearch] = useState("");
   const [search, setSearch] = useState(""), [placement, setPlacement] = useState(""), [studentPage, setStudentPage] = useState(1);
   const companyTerm = useDebouncedValue(companySearch), studentTerm = useDebouncedValue(search);
-  const overview = usePagedQuery("/reports/overview", cohort);
-  const groups = usePagedQuery("/reports/groups", { ...cohort, group, page: groupPage, limit: pageSize, search: group === "company" ? companyTerm : "" });
-  const students = usePagedQuery("/reports/students", { ...cohort, page: studentPage, limit: pageSize, search: studentTerm, placement });
+  const groups = usePagedQuery("/reports/groups", { ...cohort, group, page: groupPage, limit: groupSize, search: group === "company" ? companyTerm : "" });
+  const students = usePagedQuery("/reports/students", { ...cohort, page: studentPage, limit: studentSize, search: studentTerm, placement });
   const groupLoading = groups.loading || (group === "company" && companySearch !== companyTerm);
   const studentLoading = students.loading || search !== studentTerm;
-  const report = overview.data;
-  const columns = group === "company" ? [
-    { label: "Company", width: "30%", value: row => <span className="font-medium">{row.companyName}</span> },
-    ...[["Applicants", "applicants"], ["Applications", "applications"], ["Placed here", "placed"], ["Recorded offers", "recordedOffers"], ["Active offers", "activeOffers"]].map(([label, key]) => ({ label, numeric: true, value: row => row[key] })),
-  ] : [
-    group === "branch" ? { label: "Course / branch", width: "25%", value: row => <><p className="font-medium">{row._id.branch || "Not supplied"}</p><p className="mt-0.5 text-[11px] text-slate-400">{row._id.course || "Not supplied"}</p></> }
-      : { label: "Graduating year", width: "25%", value: row => row._id.year || "Not supplied" },
-    ...[["Students", "students"], ["Placed", "placed"], ["Unplaced", "unplaced"], ["Rate", "placementRate"], ["Recorded offers", "recordedOffers"], ["Active offers", "activeOffers"]].map(([label, key]) => ({ label, title: key === "placementRate" ? "Placement rate" : undefined, numeric: true, value: row => `${row[key]}${key === "placementRate" ? "%" : ""}` })),
-  ];
+  const rows = groups.data?.groups || [], company = group === "company", most = Math.max(1, ...rows.map(row => company ? row.applicants : row.students));
+  const searchBox = "h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-[14px] outline-none focus:ring-2 focus:ring-ring";
 
-  return <div className="flex min-h-0 flex-1 flex-col gap-3">
-    <Failure query={overview} />
-    <section aria-label="Placement totals" className="shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-slate-900/75">
-      <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">{metrics.map(([name, key]) => <div className="border-b border-r border-white/[0.06] px-3 py-3 last:border-r-0 sm:px-4" key={key}>
-        <dt className="text-[11px] leading-4 text-slate-400">{name}</dt><dd className={`mt-1 text-2xl font-semibold tabular-nums leading-7 ${["placed", "placementRate"].includes(key) ? "text-cyan-200" : "text-slate-100"}`}>{report ? `${report[key]}${key === "placementRate" ? "%" : ""}` : "—"}</dd>
-      </div>)}</dl>
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-2 text-[11px]">
-        <div aria-label="Offer counts" className="flex flex-wrap items-center gap-x-4 gap-y-1"><h2 className="font-medium text-slate-400">Offers</h2>{["issued", "accepted", "joined", "declined", "revoked"].map(status => <p key={status} className="capitalize text-slate-400">{status} <strong className="ml-1 font-semibold tabular-nums text-slate-200">{report?.[status] ?? "—"}</strong></p>)}</div>
-        <div className="flex flex-wrap items-center gap-3"><p className="text-slate-500">{report ? `Updated ${formatPortalDate(report.asOf)}` : "Loading totals…"}</p><button type="button" className="rounded text-cyan-300 hover:text-cyan-100" onClick={() => { overview.refresh(); groups.refresh(); students.refresh(); }}>Refresh reports</button></div>
-      </div>
+  return <>
+    <Totals query={overview} />
+    <section aria-labelledby="placement-summaries-heading" className={cn(panel, "mb-1.5")}>
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-5"><h2 id="placement-summaries-heading" className="text-[24px] font-normal leading-tight tracking-[-0.02em]">Placement by {group}</h2>
+        <div className="flex flex-wrap items-center gap-1.5 max-sm:w-full">{company && <input type="search" aria-label="Search companies" placeholder="Search companies" className={cn(searchBox, "max-sm:w-full sm:w-56")} maxLength={100} value={companySearch} onChange={event => { setCompanySearch(event.target.value); setGroupPage(1); }} />}
+          <Segmented label="Summary grouping" className="[&>button:not([aria-pressed=true])]:hover:bg-muted max-sm:w-full" value={group} onChange={value => { setGroup(value); setGroupPage(1); }} options={[["branch", "Branch"], ["year", "Year"], ["company", "Company"]]} /></div>
+      </header>
+      <Failure query={groups} />
+      <div aria-busy={groupLoading}>{groupLoading ? <Waiting name="placement summaries" rows={5} /> : rows.length > 0 ? <>
+        <div aria-hidden="true" className={cn("hidden gap-x-6 pb-2 text-[12px] leading-4 text-muted-foreground lg:grid", groupColumns)}><span className="self-end">{company ? "Company" : group === "year" ? "Year" : "Branch"}</span><span className="flex items-center gap-4 self-end"><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-foreground" />Placed</span><span className="flex items-center gap-1.5"><span className="ticks h-2 w-4 text-tick" />Everyone else</span></span><span className="self-end">{company ? "Applicants" : "Students"}</span><span className="self-end">{company ? "Placed here" : "Placed"}</span><span className="self-end">Rate</span><span className="self-end">Offers</span><span className="self-end">Active</span></div>
+        <ul className="divide-y divide-border border-y border-border">{rows.map(row => <GroupRow key={JSON.stringify(row._id)} row={row} group={group} most={most} />)}</ul></> : !groups.error && <Empty>No records match these filters.</Empty>}</div>
+      {company && <p className="mt-4 text-[13px] leading-5 text-muted-foreground">A student can appear under more than one company.</p>}
+      {(groups.data?.pages || 1) > 1 && <Pagination compact data={groups.data} page={groupPage} onPage={setGroupPage} loading={groupLoading || Boolean(groups.error)} label={company ? "companies" : group === "year" ? "years" : "branches"} />}
     </section>
 
-    <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <section aria-labelledby="placement-summaries-heading" className={panel}>
-        <header className="shrink-0 border-b border-white/10 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="placement-summaries-heading" className="font-semibold">Placement summaries</h2>{group === "company" && <ResetFiltersButton label="Reset summary filters" onClick={() => { setCompanySearch(""); setGroup("branch"); setGroupPage(1); }} />}</div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <div aria-label="Summary grouping" className="flex gap-1 rounded-xl bg-slate-950/60 p-1">{["branch", "year", "company"].map(value => <button type="button" key={value} aria-pressed={group === value} className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize ${group === value ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`} onClick={() => { setGroup(value); setGroupPage(1); }}>{value}</button>)}</div>
-            {group === "company" && <input aria-label="Search companies" placeholder="Search companies" className={`${field} !mt-0 min-w-32 flex-1`} maxLength={100} value={companySearch} onChange={event => { setCompanySearch(event.target.value); setGroupPage(1); }} />}
-          </div>
-        </header>
-        <ReportTable query={groups} loading={groupLoading} columns={columns} rows={groups.data?.groups} label="Placement summaries" />
-        <footer className="shrink-0 border-t border-white/10 px-4 pb-3">
-          {group === "company" && <p className="mt-2 text-[11px] text-slate-500">Students can appear under multiple companies.</p>}
-          <Pagination compact data={groups.data} page={groupPage} onPage={setGroupPage} loading={groupLoading || Boolean(groups.error)} label="summary rows" />
-        </footer>
-      </section>
-
-      <section aria-labelledby="placement-students-heading" className={panel}>
-        <header className="shrink-0 border-b border-white/10 p-3">
-          <div className="flex items-center justify-between gap-3"><h2 id="placement-students-heading" className="font-semibold">Placed & unplaced students</h2><ResetFiltersButton label="Reset student filters" onClick={() => { setSearch(""); setPlacement(""); setStudentPage(1); }} /></div>
-          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(125px,0.55fr)] gap-3">
-            <input aria-label="Search students" className={`${field} !mt-0`} maxLength={100} placeholder="Name, email or roll number" value={search} onChange={event => { setSearch(event.target.value); setStudentPage(1); }} />
-            <select aria-label="Placement status" className={`${field} !mt-0`} value={placement} onChange={event => { setPlacement(event.target.value); setStudentPage(1); }}><option value="">All students</option><option value="PLACED">Placed</option><option value="NOT_PLACED">Unplaced</option></select>
-          </div>
-        </header>
-        <ReportTable query={students} loading={studentLoading} columns={studentColumns} rows={students.data?.students} label="Students" />
-        <footer className="shrink-0 border-t border-white/10 px-4 pb-3"><Pagination compact data={students.data} page={studentPage} onPage={setStudentPage} loading={studentLoading || Boolean(students.error)} label="students" /></footer>
-      </section>
-    </div>
-  </div>;
+    <section aria-labelledby="placement-students-heading" className={panel}>
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-5"><h2 id="placement-students-heading" className="text-[24px] font-normal leading-tight tracking-[-0.02em]">Students</h2>
+        <div className="flex flex-wrap items-center gap-1.5 max-sm:w-full"><input type="search" aria-label="Search students" className={cn(searchBox, "max-sm:w-full sm:w-56")} maxLength={100} placeholder="Name, email or roll number" value={search} onChange={event => { setSearch(event.target.value); setStudentPage(1); }} />
+          <Segmented label="Placement status" className="[&>button:not([aria-pressed=true])]:hover:bg-muted max-sm:w-full" value={placement} onChange={value => { setPlacement(value); setStudentPage(1); }} options={[["", "All"], ["PLACED", "Placed"], ["NOT_PLACED", "Unplaced"]]} /></div>
+      </header>
+      <Failure query={students} />
+      <div aria-busy={studentLoading}>{studentLoading ? <Waiting name="students" rows={8} /> : students.data?.students.length > 0 ? <>
+        <div aria-hidden="true" className={cn("hidden gap-x-6 pb-2 text-[12px] text-muted-foreground lg:grid", studentColumns)}><span>Student</span><span>Course and branch</span><span>Class of</span><span>Profile</span><span>Active offers</span><span>Placement</span></div>
+        <ul className="divide-y divide-border border-y border-border">{students.data.students.map(row => <li key={row._id} className={cn("grid grid-cols-2 items-center gap-x-6 gap-y-3 py-3.5", studentColumns)}>
+          <div className="col-span-2 flex min-w-0 items-center gap-4 lg:col-span-1"><span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-[13px]">{initials(row.name || row.email)}</span><div className="min-w-0"><h3 title={row.name} className="truncate text-[15px] font-normal leading-5">{row.name || "Name not supplied"}</h3><p title={row.email} className="truncate text-[13px] leading-5 text-muted-foreground">{row.email}</p></div></div>
+          <dl className="contents"><Cell name="Course and branch">{[row.course, row.branch && branchLabel(row.branch)].filter(Boolean).join(" · ") || "—"}<span className="block text-[13px] text-muted-foreground">{row.enrollmentNo || "No roll number"}</span></Cell><Cell name="Class of">{row.passingYear || "—"}</Cell><Cell name="Profile"><span className={cn(!row.profileCompleted && "text-muted-foreground")}>{row.profileCompleted ? "Complete" : "Incomplete"}</span></Cell><Cell name="Active offers">{row.activeOffers}</Cell>
+            <div><dt className={label}>Placement</dt><dd className={cn("flex items-center gap-2 text-[14px] leading-5", row.placementStatus !== "PLACED" && "text-muted-foreground")}><span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-[3px]", row.placementStatus === "PLACED" ? "bg-brand" : "bg-tick")} />{row.placementStatus === "PLACED" ? "Placed" : "Unplaced"}</dd></div></dl>
+        </li>)}</ul></> : !students.error && <Empty>{search || placement ? "No students match. Try another search." : "No registered students in this selection."}</Empty>}</div>
+      {(students.data?.pages || 1) > 1 && <Pagination compact data={students.data} page={studentPage} onPage={setStudentPage} loading={studentLoading || Boolean(students.error)} label="students" />}
+    </section>
+  </>;
 }
 
+const everyone = { course: "", branch: "", passingYear: "" };
 export default function PlacementReports() {
-  const [cohort, setCohort] = useState({ course: "", branch: "", passingYear: "" });
-  const [resetVersion, setResetVersion] = useState(0);
-  function resetFilters() { setCohort({ course: "", branch: "", passingYear: "" }); setResetVersion(value => value + 1); }
-  const options = usePagedQuery("/reports/options");
-  return <div className="premium-shell flex min-h-dvh flex-col xl:h-dvh xl:overflow-hidden">
-    <Navbar wide />
-    <main className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 text-slate-100 sm:px-6 lg:px-8">
-      <header className="flex shrink-0 flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Placement reports</h1><p className="mt-1 text-xs text-slate-400">Registered students only</p></div>
-        <section aria-label="Report filters" className="grid w-full grid-cols-2 gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] xl:w-[62%]">
-          {[["course", "Course", "courses"], ["branch", "Branch", "branches"], ["passingYear", "Graduating year", "years"]].map(([key, name, values]) => <label className="text-xs text-slate-400" key={key}>{name}<select className={field} value={cohort[key]} onChange={event => setCohort(old => ({ ...old, [key]: event.target.value }))}><option value="">All</option>{options.data?.[values].map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}
-          <ResetFiltersButton label="Reset report filters" onClick={resetFilters} className="self-end justify-self-end" />
+  const [cohort, setCohort] = useState(everyone), [version, setVersion] = useState(0);
+  const options = usePagedQuery("/reports/options"), overview = usePagedQuery("/reports/overview", cohort);
+  const changed = Object.values(cohort).some(Boolean), report = overview.data;
+  const choose = (key, name, values, all, show = value => value) => <FilterSelect key={key} label={name} value={cohort[key] ? String(cohort[key]) : ""} options={[["", all], ...(options.data?.[values] || []).map(value => [String(value), show(value)])]} onChange={value => setCohort(old => ({ ...old, [key]: value }))} className="h-[42px] text-[14px] max-sm:w-full" />;
+  return <div className="app-shell"><Navbar />
+    <main className={pageLayout}>
+      <PageHeader title="Reports" kicker={report ? `Registered students only. Updated ${formatPortalDate(report.asOf)}` : ""}>
+        <section aria-label="Report filters" className="flex flex-wrap gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
+          {choose("course", "Course", "courses", "All courses")}{choose("branch", "Branch", "branches", "All branches", branchLabel)}{choose("passingYear", "Graduating year", "years", "All years", value => `Class of ${value}`)}
+          {changed && <button type="button" onClick={() => setCohort(everyone)} aria-label="Reset report filters" className={secondaryButton}>Reset</button>}
+          <button type="button" className={outlineButton} onClick={() => { overview.refresh(); setVersion(value => value + 1); }}>Refresh</button>
         </section>
-      </header>
+      </PageHeader>
       <Failure query={options} />
-      <ReportContent key={`${JSON.stringify(cohort)}:${resetVersion}`} cohort={cohort} />
+      <ReportContent key={`${JSON.stringify(cohort)}:${version}`} cohort={cohort} overview={overview} />
     </main>
   </div>;
 }

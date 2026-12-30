@@ -6,15 +6,20 @@ import API from "../api/axios";
 import useAuth from "../auth/useAuth.js";
 import Navbar from "../components/Navbar";
 import ResumeHistory from "../components/ResumeHistory.jsx";
-import StudentProfileDetails, { ProfilePortfolio, ProfileProjects, ProfileIdentityFields } from "../components/StudentProfileDetails.jsx";
+import SaveBar from "../components/SaveBar.jsx";
+import { BigNumber, Gauge, TickColumns } from "../components/overview/Charts.jsx";
+import { ArrowUpRight, FileText, Pencil, Upload } from "../components/icons.js";
+import { focusRing, page, panel, primaryButton, secondaryButton } from "../components/styles.js";
+import { Skeleton } from "../components/ui/skeleton.jsx";
+import { profileChecklist } from "../utils/studentExperience.js";
+import { initials } from "../utils/overview.js";
+import { cn } from "@/lib/utils";
+import StudentProfileDetails, { ProfileField, ProfilePortfolio, ProfileProjects, ProfileIdentityFields } from "../components/StudentProfileDetails.jsx";
 import { extraProfileState, profileExtrasPayload } from "../utils/profileFields.js";
 import { isGuestUser } from "../utils/guestSession";
 import { isStaffRole } from "../utils/permissions.js";
 
-const panel = "min-w-0 rounded-2xl border border-white/10 bg-slate-900/80 p-4 sm:p-5";
-const primaryButton = "inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-950/20 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50";
-const secondaryButton = "rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50";
-const fileInput = "block w-full min-w-0 rounded-xl border border-white/15 p-2 text-xs text-slate-400 file:mr-2 file:rounded-lg file:border-0 file:bg-cyan-400/10 file:px-3 file:py-2 file:font-medium file:text-cyan-200";
+const heading = "text-[14px] font-normal leading-5 text-muted-foreground";
 
 function formFromProfile(user = {}) {
   return {
@@ -26,10 +31,6 @@ function formFromProfile(user = {}) {
     collegeName: user.collegeName ?? "", course: user.course ?? "",
     semester: user.semester ?? "", passingYear: user.passingYear ?? "",
   };
-}
-
-function initialsFromName(name) {
-  return name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "S";
 }
 
 function resumeFileName(resume) {
@@ -59,6 +60,7 @@ export default function Profile() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(sessionUser?.profilePicture?.url || "");
+  const [brokenPhoto, setBrokenPhoto] = useState("");
   const [uploadingResume, setUploadingResume] = useState(false);
   const [selectedResume, setSelectedResume] = useState(null);
   const busy = saving || uploadingPhoto || uploadingResume;
@@ -200,65 +202,59 @@ export default function Profile() {
 
   if (isGuest || !profileUser || isStaffRole(profileUser.role)) return null;
   const hasResume = Boolean(profileUser.resume?.versionId || profileUser.resume?.url || profileUser.resume?.key);
-  const headline = [profileUser.course, profileUser.branch].filter(Boolean).join(" · ");
+  const placed = profileUser.placementStatus === "PLACED", locked = !editMode || busy || Boolean(loadError);
+  const checklist = profileChecklist(profileUser), ready = checklist.filter(item => item.complete).length, missing = checklist.filter(item => !item.complete);
+  const semesters = [...(profileUser.semesterCgpa || [])].filter(item => Number(item.cgpa) > 0).sort((a, b) => Number(a.sem) - Number(b.sem));
 
-  return <div className="premium-shell min-h-screen">
-    <Navbar wide />
-    <main className="w-full space-y-5 px-4 py-5 text-slate-100 sm:px-6 lg:px-8">
-      <header className={`flex flex-wrap items-center justify-between gap-4 ${editMode ? "sticky top-2 z-40 rounded-xl border border-white/10 bg-slate-900/95 p-3 backdrop-blur" : ""}`}>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My profile</h1>
-        {editMode ? <div className="flex items-center gap-3"><button type="button" disabled={busy} onClick={cancelEditing} className={secondaryButton}>Cancel</button><button type="submit" form="student-profile-form" disabled={busy} className={primaryButton}>{saving ? "Saving…" : "Save profile"}</button></div> : <button type="button" disabled={loading || Boolean(loadError)} onClick={() => { setEditMode(true); setFeedback(null); }} className={primaryButton}>
-          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" className="h-4 w-4"><path d="m12.5 3.5 4 4M3 17l4-.8L16.5 6.7a2.8 2.8 0 0 0-4-4L3 12.2 3 17Z" strokeWidth="1.4" strokeLinejoin="round" /></svg>Edit profile
-        </button>}
-        {feedback && <p role={feedback.error ? "alert" : "status"} className={`w-full rounded-xl border px-3 py-2 text-sm ${feedback.error ? "border-red-400/20 bg-red-950/30 text-red-200" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"}`}>{feedback.text}</p>}
-      </header>
-
-      {loadError && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-950/30 p-4 text-sm text-red-200">{loadError} <button type="button" className="ml-2 underline" onClick={() => { setLoading(true); setLoadVersion(value => value + 1); }}>Retry</button></p>}
-
-      {loading ? <p role="status" className="py-12 text-sm text-slate-400">Loading your profile…</p> : <form id="student-profile-form" onSubmit={handleUpdate} onInvalidCapture={event => { const details = event.target.closest("details"); if (details) details.open = true; }} aria-label="Student profile details" className="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] xl:gap-6">
-        <aside aria-label="Profile, resume and portfolio" className="grid min-w-0 items-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <section className={`${panel} overflow-hidden`} aria-label="Student profile">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/15 to-indigo-400/15 text-2xl font-bold text-cyan-100">
-                {previewPhoto ? <img src={previewPhoto} alt={profileUser.name} className="h-full w-full object-cover" /> : <span aria-hidden="true">{initialsFromName(profileUser.name)}</span>}
-              </div>
-              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${profileUser.placementStatus === "PLACED" ? "bg-emerald-400/10 text-emerald-200" : "bg-cyan-400/10 text-cyan-200"}`}>{profileUser.placementStatus === "PLACED" ? "Placed" : "Open to roles"}</span>
-            </div>
-            <h2 className="break-words text-xl font-bold tracking-tight">{profileUser.name}</h2>
-            {headline && <p className="mt-2 text-sm text-cyan-200">{headline}</p>}
-            <p className="mt-2 break-words text-sm leading-relaxed text-slate-400">{profileUser.email}</p>
-            {editMode && <div className="mt-4"><ProfileIdentityFields form={form} onChange={change} disabled={busy} /></div>}
-            {editMode && <div className="mt-5 space-y-3 border-t border-white/10 pt-5">
-              <label className="block text-sm font-medium" htmlFor="profile-photo">Profile photo</label>
-              <input id="profile-photo" key={profileUser.profilePicture?.url || "photo"} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} disabled={busy} className={fileInput} />
-              <p className="text-xs text-slate-400">JPG, PNG, WEBP · Up to 2 MB</p>
-              <button type="button" disabled={busy || !selectedPhoto} onClick={handlePhotoUpload} className={`${secondaryButton} w-full`}>{uploadingPhoto ? "Uploading…" : "Upload photo"}</button>
-            </div>}
-          </section>
-
-          <section className={panel} aria-labelledby="profile-resume-heading">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2"><span aria-hidden="true" className="rounded-lg bg-indigo-400/10 p-2 text-indigo-200"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5ZM14 3v5h5M8 12h8M8 16h6" strokeLinejoin="round" /></svg></span><h2 id="profile-resume-heading" className="text-base font-semibold">Resume</h2></div>
-              {hasResume && <button type="button" aria-label="View resume" onClick={handleViewResume} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-white/5">View <span aria-hidden="true">↗</span></button>}
-            </div>
-            <p className="mt-3 break-words text-sm leading-relaxed text-slate-400">{hasResume ? resumeFileName(profileUser.resume) : "No resume uploaded"}</p>
-            {editMode && <div className="mt-5 space-y-3 border-t border-white/10 pt-5">
-              <label htmlFor="profile-resume" className="block text-sm font-medium">{hasResume ? "Replace resume" : "Add resume"}</label>
-              <input id="profile-resume" key={profileUser.resume?.versionId || profileUser.resume?.url || "resume"} type="file" accept=".pdf,.doc,.docx" onChange={handleResumeChange} disabled={busy} className={fileInput} />
-              <p className="text-xs text-slate-400">PDF, DOC, DOCX · Up to 5 MB</p>
-              <button type="button" disabled={busy || !selectedResume} onClick={handleResumeUpload} className={`${secondaryButton} w-full`}>{uploadingResume ? "Uploading…" : "Upload resume"}</button>
-            </div>}
-            <ResumeHistory currentVersionId={profileUser.resume?.versionId} compact />
-          </section>
-          <ProfilePortfolio form={form} onChange={change} disabled={!editMode || busy || Boolean(loadError)} editing={editMode} />
-        </aside>
-
-        <div className="min-w-0 space-y-5">
-          <StudentProfileDetails form={form} onChange={change} disabled={!editMode || busy || Boolean(loadError)} editing={editMode} />
-          <ProfileProjects form={form} onChange={change} disabled={!editMode || busy || Boolean(loadError)} editing={editMode} />
+  return <div className="app-shell"><Navbar />
+    <main className={page}>
+      <header className="flex flex-wrap items-end justify-between gap-6 pb-7 pt-8 sm:pt-12">
+        <div className="flex min-w-0 max-w-full flex-wrap items-end gap-x-6 gap-y-4">
+          {previewPhoto && previewPhoto !== brokenPhoto ? <img src={previewPhoto} alt={profileUser.name} onError={() => setBrokenPhoto(previewPhoto)} referrerPolicy="no-referrer" className="h-24 w-24 rounded-xl object-cover" /> : <span aria-hidden="true" className="flex h-24 w-24 items-center justify-center rounded-xl bg-primary text-[30px] tracking-[-0.02em] text-primary-foreground">{initials(profileUser.name)}</span>}
+          <div className="min-w-0 max-w-full"><p className="flex items-center gap-2 text-[13px] leading-5"><span aria-hidden="true" className={cn("h-2 w-2 rounded-full ring-1 ring-foreground/20", placed ? "bg-foreground" : "bg-brand")} />{placed ? "Placed" : "Open to roles"}</p><h1 className="mt-1.5 break-words text-[40px] font-normal leading-none tracking-[-0.035em] sm:text-[52px]">{profileUser.name}</h1></div>
         </div>
+        {!editMode && <button type="button" disabled={loading || Boolean(loadError)} onClick={() => { setEditMode(true); setFeedback(null); }} className={primaryButton}><Pencil weight="fill" className="h-4 w-4" />Edit profile</button>}
+      </header>
+      {feedback && !editMode && <p role={feedback.error ? "alert" : "status"} className={cn("mb-1.5 rounded-xl p-5 text-[14px]", feedback.error ? "bg-destructive/10 text-destructive" : "bg-card")}>{feedback.text}</p>}
+      {loadError && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-5 text-[14px] text-destructive">{loadError} <button type="button" className="ml-2 underline" onClick={() => { setLoading(true); setLoadVersion(value => value + 1); }}>Try again</button></p>}
 
+      {loading ? <div role="status" className="grid gap-1.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,31%)]"><span className="sr-only">Loading your profile…</span><Skeleton className="h-80 rounded-xl" /><Skeleton className="h-80 rounded-xl" /></div> : <form id="student-profile-form" onSubmit={handleUpdate} aria-label="Student profile details">
+        <div className="grid items-start gap-1.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,31%)]">
+          <div className="grid min-w-0 gap-1.5">
+            {!editMode && <div className="grid gap-1.5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <section aria-label="CGPA" className={cn(panel, "flex min-h-[270px] flex-col")}><div className="flex items-start justify-between gap-4"><h2 className={heading}>CGPA</h2><BigNumber value={Number(profileUser.cgpa) || 0} decimals={String(profileUser.cgpa ?? "").split(".")[1]?.length || 0} /></div>
+                {semesters.length ? <div className="mt-auto pt-8"><TickColumns showValues max={10} height={110} label="CGPA in each semester" items={semesters.map((item, index) => ({ id: `${item.sem}-${index}`, value: Number(item.cgpa), label: `Sem ${item.sem}`, tone: index === semesters.length - 1 ? "brand" : "ink", tip: `Semester ${item.sem}: ${item.cgpa} CGPA` }))} /></div> : <p className="my-auto max-w-[36ch] text-[14px] leading-6 text-muted-foreground">Add your semester results to see how your marks have moved.</p>}</section>
+              <section aria-label="Profile readiness" className={cn(panel, "flex flex-col overflow-hidden")}><h2 className={heading}>Profile readiness</h2><p className="mt-3 text-[14px] leading-5">{missing.length ? `Missing: ${missing.map(item => item.label.toLowerCase()).join("; ")}` : "Ready to apply"}</p><div className="mx-auto mt-auto w-full max-w-[250px] pt-6"><Gauge steps={checklist} label={`${ready} of ${checklist.length} profile sections complete`}><BigNumber value={Math.round(ready / checklist.length * 100)} suffix="%" /></Gauge></div></section>
+            </div>}
+            <StudentProfileDetails form={form} onChange={change} disabled={locked} editing={editMode} />
+            <ProfileProjects form={form} onChange={change} disabled={locked} editing={editMode} />
+          </div>
+
+          <aside aria-label="Resume, contact and links" className={cn("grid min-w-0 gap-1.5", editMode && "order-first lg:order-none")}>
+            <section className={panel} aria-labelledby="profile-resume-heading">
+              <h2 id="profile-resume-heading" className={heading}>Resume</h2>
+              {hasResume ? <button type="button" aria-label="View resume" onClick={handleViewResume} className={cn("group mt-4 flex w-full items-center gap-4 rounded-lg text-left", focusRing)}><span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground"><FileText weight="fill" className="h-5 w-5" /></span><span className="min-w-0 flex-1"><span className="block truncate text-[16px] leading-6">{resumeFileName(profileUser.resume)}</span><span className="block text-[13px] leading-5 text-muted-foreground">Open file</span></span><ArrowUpRight weight="bold" aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></button>
+                : <p className="mt-3 text-[14px] leading-6 text-muted-foreground">No resume yet. {editMode ? "Choose a file below." : "Choose “Edit profile” to upload one."}</p>}
+              {editMode && <FileUpload id="profile-resume" inputKey={profileUser.resume?.versionId || profileUser.resume?.url || "resume"} label={hasResume ? "Replace resume" : "Choose resume"} hint="PDF, DOC or DOCX, up to 5 MB" accept=".pdf,.doc,.docx" file={selectedResume} disabled={busy} uploading={uploadingResume} onChange={handleResumeChange} onUpload={handleResumeUpload} />}
+              <ResumeHistory currentVersionId={profileUser.resume?.versionId} />
+            </section>
+            <section className={panel} aria-labelledby="profile-contact-heading"><h2 id="profile-contact-heading" className={heading}>{editMode ? "You" : "Contact"}</h2>
+              {editMode ? <div className="mt-5"><ProfileIdentityFields form={form} onChange={change} disabled={busy} /><p className="mt-4 break-words text-[13px] leading-5 text-muted-foreground">Signed in as {profileUser.email}</p>
+                <div className="mt-5 border-t border-border pt-5"><h3 className={heading}>Photo</h3><FileUpload id="profile-photo" inputKey={profileUser.profilePicture?.url || "photo"} label="Choose photo" hint="JPG, PNG or WEBP, up to 2 MB" accept="image/jpeg,image/png,image/webp" file={selectedPhoto} disabled={busy} uploading={uploadingPhoto} onChange={handlePhotoChange} onUpload={handlePhotoUpload} /></div></div>
+                : <div className="mt-4 space-y-4"><ProfileField label="Email" value={profileUser.email} displayOnly /><ProfileField label="Phone" value={form.contactNo} displayOnly /><ProfileField label="WhatsApp" value={form.whatsappNo} displayOnly /></div>}
+            </section>
+            <ProfilePortfolio form={form} onChange={change} disabled={locked} editing={editMode} />
+          </aside>
+        </div>
+        {editMode && <SaveBar error={feedback?.error} message={feedback?.text || "Changes are saved when you choose Save profile."}><button type="button" disabled={busy} onClick={cancelEditing} className={secondaryButton}>Cancel</button><button type="submit" disabled={busy} className={primaryButton}>{saving ? "Saving…" : "Save profile"}</button></SaveBar>}
       </form>}
     </main>
   </div>;
+}
+
+function FileUpload({ id, inputKey, label, hint, accept, file, disabled, uploading, onChange, onUpload }) {
+  return <div className="mt-4"><div className="flex flex-wrap gap-1.5">
+    <label htmlFor={id} className={cn(secondaryButton, "relative cursor-pointer hover:bg-border has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", disabled && "pointer-events-none opacity-40")}>{label}<input id={id} key={inputKey} type="file" accept={accept} onChange={onChange} disabled={disabled} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" /></label>
+    {(file || uploading) && <button type="button" disabled={disabled || !file} onClick={onUpload} className={primaryButton}><Upload weight="bold" className="h-4 w-4" />{uploading ? "Uploading…" : "Upload"}</button>}
+  </div><p className="mt-2.5 break-words text-[13px] leading-5 text-muted-foreground">{file ? file.name : hint}</p></div>;
 }

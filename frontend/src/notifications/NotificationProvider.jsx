@@ -10,7 +10,7 @@ export default function NotificationProvider({ children }) {
 function Inbox({ children, enabled }) {
   const [result, setResult] = useState(null);
   const [view, setView] = useState({ page: 1, kind: "ALL", read: "ALL" });
-  const query = JSON.stringify({ ...view, limit: 5 });
+  const query = JSON.stringify({ ...view, limit: 10 });
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = useCallback(() => setRefreshKey(value => value + 1), []);
   const setPage = useCallback(value => setView(current => ({ ...current, page: typeof value === "function" ? value(current.page) : value })), []);

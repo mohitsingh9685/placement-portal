@@ -4,6 +4,9 @@ import API from "../api/axios";
 import { useNavigate, Navigate } from "react-router-dom";
 import { clearGuestSession, createGuestUser } from "../utils/guestSession";
 
+import Logo from "../components/Logo.jsx";
+import { ArrowUpRight, GraduationCap, Moon, Sun } from "../components/icons.js";
+import useTheme from "../theme/useTheme.js";
 import useAuth from "../auth/useAuth.js";
 import SessionStatus from "../auth/SessionStatus.jsx";
 import { sessionDestination } from "../utils/session.js";
@@ -11,7 +14,7 @@ import { isStaffRole } from "../utils/permissions.js";
 
 function Login() {
   const { user, loading, error: sessionError, retry, updateUser } = useAuth();
-  const navigate = useNavigate();
+  const navigate = useNavigate(), { theme, toggle } = useTheme();
   const [googleError, setGoogleError] = useState("");
 
   const handleGoogleSuccess = async (credentialResponse) => {
@@ -74,112 +77,52 @@ function Login() {
   if (user) return <Navigate to={sessionDestination(user)} replace />;
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 px-4 py-12">
-      {/* layered premium background */}
-      <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.28),transparent_45%),radial-gradient(ellipse_at_bottom,rgba(56,189,248,0.2),transparent_45%)]"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.08)_1px,transparent_1px)] bg-[size:3.75rem_3.75rem] [mask-image:radial-gradient(ellipse_75%_60%_at_50%_50%,#000_55%,transparent_100%)]"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute left-1/2 top-10 h-48 w-48 -translate-x-1/2 rounded-full bg-indigo-400/20 blur-3xl"
-        aria-hidden
-      />
+    <main className="app-shell flex min-h-dvh flex-col gap-1.5 p-3 sm:p-[30px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(400px,38%)]">
+      <section className="insight-surface flex min-h-[250px] flex-col justify-between rounded-xl p-6 text-brand-foreground sm:p-10">
+        <div className="flex items-center gap-2.5 text-[14px]"><GraduationCap weight="fill" aria-hidden="true" className="h-5 w-5" />Campus placements</div>
+        <h1 className="max-w-[9ch] text-[46px] font-normal leading-[0.98] tracking-[-0.035em] sm:text-[72px] xl:text-[92px]">MAIT Placement Portal</h1>
+      </section>
 
-      <div className="relative w-full max-w-[430px]">
-        <div className="animate-[fadeInUp_500ms_ease-out] rounded-3xl border border-white/30 bg-white/12 p-8 shadow-[0_12px_45px_-15px_rgba(15,23,42,0.7)] backdrop-blur-2xl sm:p-10">
-          <div className="mb-8 text-center sm:mb-9">
-            <div className="mx-auto mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/30 bg-white/20 shadow-inner shadow-white/20">
-              <svg
-                className="h-6 w-6 text-white"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={1.7}
-                stroke="currentColor"
-                aria-hidden
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M9 12.75l2.25 2.25L15 9.75m6 2.25a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight text-white">
-              MAIT Placement Portal
-            </h1>
-            <p className="mt-2 text-sm text-slate-200/85">
-              Approved students can sign in, or explore a private guest demo.
-            </p>
-          </div>
-
-          <div className="space-y-6">
-            {sessionError && <div role="status" className="rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-center text-sm text-slate-200">
-              <p>{sessionError}</p>
-              <button type="button" onClick={retry} className="mt-2 font-semibold text-cyan-300 underline underline-offset-4">Reconnect</button>
-            </div>}
-            <div className="flex items-center gap-4 py-1">
-              <div className="h-px flex-1 bg-white/15"></div>
-              <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-300/70">
-                Continue Securely
-              </span>
-              <div className="h-px flex-1 bg-white/15"></div>
-            </div>
-
-            <div className="flex justify-center">
-              <div className="overflow-hidden rounded-xl bg-white p-[2px] shadow-lg shadow-slate-900/30">
-                <GoogleLogin
-                  onSuccess={handleGoogleSuccess}
-                  onError={() => {
-                    setGoogleError(
-                      "Google could not open the sign-in window. Allow pop-ups for this site and try again."
-                    );
-                  }}
-                  theme="filled_black"
-                  shape="pill"
-                  size="large"
-                  text="continue_with"
-                />
-              </div>
-            </div>
-            {googleError && (
-              <p className="text-center text-sm text-red-200" role="alert">
-                {googleError}
-              </p>
-            )}
-
-            <div className="space-y-3 text-center">
-              <button
-                type="button"
-                onClick={handleGuestLogin}
-                className="w-full rounded-xl border border-cyan-200/30 bg-cyan-400/10 px-4 py-3 text-sm font-semibold text-cyan-50 transition hover:bg-cyan-400/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
-              >
-                Continue as guest
-              </button>
-              <p className="text-xs leading-5 text-slate-300/80">
-                Applications are stored only for this guest browser session and are never sent to the admin dashboard.
-              </p>
-            </div>
-          </div>
+      <section aria-labelledby="sign-in" className="flex flex-1 flex-col rounded-xl bg-card p-6 sm:p-10">
+        <div className="flex items-center justify-between">
+          <Logo className="h-[34px]" />
+          <button type="button" onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{theme === "dark" ? <Sun weight="fill" className="h-4 w-4" /> : <Moon weight="fill" className="h-4 w-4" />}</button>
         </div>
-      </div>
 
-      <style>{`
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(12px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
-    </div>
+        <div className="my-auto w-full max-w-[380px] py-12">
+          <h2 id="sign-in" className="text-[34px] font-normal leading-none tracking-[-0.03em]">Sign in</h2>
+          <p className="mt-3 text-[14px] leading-6 text-muted-foreground">Use the Google account your placement office approved.</p>
+
+          {sessionError && <div role="status" className="mt-6 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+            <p>{sessionError}</p>
+            <button type="button" onClick={retry} className="mt-2 font-medium underline underline-offset-4">Reconnect</button>
+          </div>}
+
+          <div className="mt-8 min-h-[44px]" style={{ colorScheme: "light" }}>
+            <GoogleLogin
+              key={theme}
+              onSuccess={handleGoogleSuccess}
+              onError={() => {
+                setGoogleError(
+                  "Google could not open the sign-in window. Allow pop-ups for this site and try again."
+                );
+              }}
+              theme={theme === "dark" ? "filled_black" : "outline"}
+              shape="rectangular"
+              size="large"
+              text="continue_with"
+              width="300"
+            />
+          </div>
+          {googleError && <p className="mt-3 text-sm text-destructive" role="alert">{googleError}</p>}
+        </div>
+
+        <div className="border-t border-border pt-6">
+          <button type="button" onClick={handleGuestLogin} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[14px] text-primary-foreground transition-opacity hover:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Continue as guest<ArrowUpRight weight="bold" aria-hidden="true" className="h-3.5 w-3.5" /></button>
+          <p className="mt-3 max-w-[380px] text-[12px] leading-5 text-muted-foreground">Look around with a sample profile. Guest applications stay in this browser tab and never reach the placement office.</p>
+        </div>
+      </section>
+    </main>
   );
 }
 

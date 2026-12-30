@@ -83,9 +83,9 @@ export default function AuthProvider({ children }) {
 
   return <AuthContext.Provider value={{ ...session, updateUser, retry }}>
     {children}
-    {session.user && session.error && <div role="status" className="fixed bottom-4 left-1/2 z-[70] flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/25 bg-slate-900 px-4 py-3 text-sm text-slate-100 shadow-xl">
+    {session.user && session.error && <div role="status" className="fixed bottom-4 left-1/2 z-[70] flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-card px-4 py-3 text-sm text-foreground">
       <span>Connection interrupted. Your open work is still here.</span>
-      <button type="button" onClick={retry} className="font-semibold text-cyan-300 underline underline-offset-4">Reconnect</button>
+      <button type="button" onClick={retry} className="font-medium text-foreground underline underline-offset-4">Reconnect</button>
     </div>}
   </AuthContext.Provider>;
 }
