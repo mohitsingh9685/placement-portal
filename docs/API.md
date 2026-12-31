@@ -1,6 +1,6 @@
 # API reference
 
-The Express API exposes 101 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
+The Express API exposes 106 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
 
 For business rules, read [Workflows](WORKFLOWS.md). See [Getting started](GETTING_STARTED.md) for running the API and [Security](SECURITY.md) for deployment controls.
 
@@ -254,6 +254,18 @@ Staff routes have the prefix `/api/participation` and require `attendance.manage
 | POST | `/blocks` | `{ students, reason, kind }` with `drives` for `DRIVES`, `until` (`YYYY-MM-DD`) for `UNTIL`, nothing more for `MANUAL`; 201 `{ blocked, skipped }` |
 | POST | `/unblocks` | `{ students, reason }`; `{ unblocked, skipped }` |
 | GET | `/api/student/status` | Student only (full path shown); the student's own record, without staff names |
+
+### Placed students — 5
+
+Prefix: `/api/placed`. Sources: [placedRoutes.js](../backend/routes/placedRoutes.js), [placedValidator.js](../backend/validators/placedValidator.js).
+
+| Method | Path | Access | Input / result |
+| --- | --- | --- | --- |
+| GET | `/` | Session | `page`, `limit`, `search`; `{ entries: [{ _id, name, branch, company, package, photo }], total, … }`, newest first. Staff also get `ownPhoto` and `revision` |
+| GET | `/suggestions` | `applications.view` | Same query; accepted offers not on the page yet |
+| POST | `/` | `updates.manage` | Form with `name`, `branch`, `company`, `package`, optional `application` and `photo` (JPG, PNG or WEBP up to 5 MB); 201 `{ _id }` |
+| PUT | `/:placedId` | `updates.manage` | The same details plus `revision`, optional `photo` or `removePhoto: true` |
+| DELETE | `/:placedId` | `updates.manage` | `{ success }` |
 
 ### File uploads and viewing — 8
 

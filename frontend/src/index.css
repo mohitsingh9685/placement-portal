@@ -86,7 +86,8 @@
 }
 
 @layer components {
-  .app-shell { @apply relative min-h-screen bg-background text-foreground; }
+  /* Clipped sideways, so a hidden chart tooltip near the edge can’t widen a phone page. */
+  .app-shell { @apply relative min-h-screen bg-background text-foreground; overflow-x: clip; }
 
   /* The fine vertical ticks used across every chart. Colour comes from `color`. */
   .ticks { background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 4px); }
@@ -145,6 +146,8 @@
   .fit-list > * { width: 100%; flex: none; }
 }
 
+.placed-in { animation: placed-in 500ms ease-out both; }
+@keyframes placed-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes grow-x { from { transform: scaleX(0); } }
 @keyframes grow-y { from { transform: scaleY(0); } }
 

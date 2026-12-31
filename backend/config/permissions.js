@@ -11,7 +11,7 @@ export const PERMISSIONS = [
   { key: "offers.manage", label: "Manage offers and placement", description: "Record offers, acceptance, joining, declines and revocations.", requires: ["applications.view"] },
   { key: "resumes.view", label: "View student resumes", description: "Open student resumes and application resume versions.", requires: ["applications.view"] },
   { key: "queries.manage", label: "Answer student queries", description: "Read, answer, assign and close queries raised by students." },
-  { key: "updates.manage", label: "Manage notices and calendar", description: "Post notices and schedule tests, talks and interviews." },
+  { key: "updates.manage", label: "Manage notices, calendar and placed students", description: "Post notices, schedule tests, talks and interviews, and choose the placed students everyone sees." },
 ];
 export const PERMISSION_KEYS = PERMISSIONS.map(permission => permission.key);
 export const isStaffRole = role => ["admin", "super_admin"].includes(role);

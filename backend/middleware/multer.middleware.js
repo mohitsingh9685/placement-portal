@@ -82,3 +82,10 @@ export const uploadJDMiddleware = multer({
   },
   fileFilter: jdFileFilter,
 });
+
+// The placed student's details travel with the photo in one form.
+export const uploadPlacedPhotoMiddleware = multer({
+  storage,
+  limits: { files: 1, fields: 8, parts: 10, fieldNameSize: 100, fieldSize: 1024, fileSize: 5 * 1024 * 1024 },
+  fileFilter: imageFileFilter,
+});

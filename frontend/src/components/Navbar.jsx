@@ -18,7 +18,7 @@ const tile = `relative inline-flex h-9 w-9 shrink-0 items-center justify-center 
 
 function linksFor(user) {
   if (!isStaffRole(user.role)) return [
-    { to: "/dashboard", label: "Overview" },
+    { to: "/dashboard", label: "Overview", also: ["/placed"] },
     { to: "/drives", label: "Drives", also: ["/student/company"] },
     { to: "/applications", label: "Applications" },
     ...(isGuestUser(user) ? [] : [{ to: "/status", label: "Status" }, { to: "/calendar", label: "Calendar" }, { to: "/queries", label: "Queries" }]),
@@ -31,6 +31,7 @@ function linksFor(user) {
     hasPermission(user, "reports.view") && { to: "/admin/reports", label: "Reports" },
     hasPermission(user, "queries.manage") && { to: "/admin/queries", label: "Queries" },
     { to: "/admin/calendar", label: "Calendar" },
+    hasPermission(user, "updates.manage") && { to: "/admin/placed", label: "Placed" },
     user.role === "super_admin" && { to: "/admin/accounts", label: "Admins" },
   ].filter(Boolean);
 }

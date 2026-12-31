@@ -190,6 +190,14 @@ Events and notices go to everyone unless limited by course, branch or graduating
 
 Source: [campusService.js](../backend/services/campusService.js).
 
+## Placed students
+
+Admins with `updates.manage` choose who appears. They can start from an accepted offer, which fills in the details, or type everything. All signed-in students see the name, photo, branch, company and package; the Overview rotates through the latest 20.
+
+An uploaded photo wins over the student's profile photo, which otherwise stays current by itself. Revoking the offer someone was added from also takes them off the page.
+
+Source: [placedService.js](../backend/services/placedService.js).
+
 ## Attendance, status and blocks
 
 Anyone with `attendance.manage` marks applicants `PRESENT`, `ABSENT` or `EXCUSED` for the company talk (PPT) and for each round the student was shortlisted for.

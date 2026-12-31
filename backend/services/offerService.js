@@ -4,7 +4,9 @@ import Student from "../models/Student.js";
 import PlacementPolicy from "../models/PlacementPolicy.js";
 import AuditLog from "../models/AuditLog.js";
 import ApiError from "../utils/ApiError.js";
+import PlacedStudent from "../models/PlacedStudent.js";
 import { notify } from "./notificationService.js";
+import { discardPhoto } from "./placedService.js";
 
 export const defaultPolicy = { placedOn: "ACCEPTED", furtherApplications: "ALLOW", revision: 0 };
 export async function getPlacementPolicy(session = null) {
@@ -41,7 +43,7 @@ async function recordHistory(application, title, message, actor, session) {
   await AuditLog.create([{ actor, actorModel: "Admin", action: "OFFER_UPDATED", target: String(application._id), details: { title, reason: message, offerStatus: application.offer.status } }], { session });
 }
 export async function updateOffer(applicationId, input, actor) {
-  let output;
+  let output, removed;
   await mongoose.connection.transaction(async session => {
     const policy = await lockPolicy(session);
     const application = await Application.findById(applicationId).session(session);
@@ -67,8 +69,11 @@ export async function updateOffer(applicationId, input, actor) {
     application.status = qualifies(application.offer, policy) ? "PLACED" : ["ISSUED", "ACCEPTED"].includes(application.offer.status) ? "OFFERED" : "SELECTED";
     await recordHistory(application, title, input.reason, actor, session);
     await refreshPlacement(application.student, policy, session);
+    // A revoked offer is no longer a placement to show other students.
+    removed = input.action === "REVOKE" ? await PlacedStudent.findByIdAndDelete(application._id, { session }) : null;
     output = application;
   });
+  await discardPhoto(removed?.photo);
   return output;
 }
 export async function updatePlacementPolicy(input, actor) {

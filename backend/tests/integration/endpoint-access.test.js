@@ -28,7 +28,7 @@ const ApprovedStudent = (await import("../../models/ApprovedStudent.js")).defaul
 const routers = await Promise.all([
   ["/api/auth", "authRoutes"], ["/api/admin/accounts", "adminRoutes"], ["/api/admin", "adminSupportRoutes"], ["/api/admin/roster", "rosterRoutes"],
   ["/api/company", "companyRoutes"], ["/api/application", "applicationRoutes"], ["/api/recruitment", "recruitmentRoutes"], ["/api/participation", "participationRoutes"],
-  ["/api/reports", "reportRoutes"], ["/api/student", "studentExperienceRoutes"], ["/api/v1/upload", "upload.routes"], ["/api/jobs", "jobRoutes"],
+  ["/api/reports", "reportRoutes"], ["/api/student", "studentExperienceRoutes"], ["/api/v1/upload", "upload.routes"], ["/api/jobs", "jobRoutes"], ["/api/placed", "placedRoutes"],
 ].map(async ([mount, file]) => [mount, (await import(`../../routes/${file}.js`)).default]));
 
 // Every route is classified explicitly. New or duplicate endpoints fail the
@@ -82,6 +82,11 @@ const routes = [
   ["POST", "/api/participation/unblocks", "attendance.manage"],
   ["GET", "/api/participation/students", "attendance.manage"],
   ["GET", "/api/participation/students/:studentId", "attendance.manage"],
+  ["GET", "/api/placed", "session"],
+  ["GET", "/api/placed/suggestions", "applications.view"],
+  ["POST", "/api/placed", "updates.manage"],
+  ["PUT", "/api/placed/:placedId", "updates.manage"],
+  ["DELETE", "/api/placed/:placedId", "updates.manage"],
   ["GET", "/api/student/status", "student"],
   ["GET", "/api/reports/overview", "reports.view"],
   ["GET", "/api/reports/options", "reports.view"],

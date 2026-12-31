@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import compression from "compression";
 import recruitmentRoutes from "./routes/recruitmentRoutes.js";
 import participationRoutes from "./routes/participationRoutes.js";
+import placedRoutes from "./routes/placedRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import rosterRoutes from "./routes/rosterRoutes.js";
 import adminSupportRoutes from "./routes/adminSupportRoutes.js";
@@ -45,6 +46,7 @@ export function createApp({ rateLimit = true } = {}) {
   app.use("/api/company", companyRoutes);
   app.use("/api/recruitment", recruitmentRoutes);
   app.use("/api/participation", participationRoutes);
+  app.use("/api/placed", placedRoutes);
   app.use("/api/reports", reportRoutes);
   app.use("/api/application", applicationRoutes);
   app.use("/api/student", studentExperienceRoutes);

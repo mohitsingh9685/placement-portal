@@ -5,6 +5,7 @@ import usePagedQuery from "../hooks/usePagedQuery.js";
 import ChartCard, { NumberCard } from "../components/overview/ChartCard.jsx";
 import { AreaChart, BarChart, Donut, HalfGauge, Legend } from "../components/overview/Graphs.jsx";
 import OverviewLayout, { ChartRow, NumberRow } from "../components/overview/OverviewLayout.jsx";
+import PlacedStrip from "../components/placed/PlacedStrip.jsx";
 import FitList from "../components/FitList.jsx";
 import noticeIcon from "../components/noticeIcon.js";
 import { ArrowUpRight, Bell, Bookmark, Briefcase, ChartBar, CheckCircle, GraduationCap, PaperPlane, TrendUp, UserCircle } from "../components/icons.js";
@@ -43,6 +44,7 @@ export default function StudentOverview() {
       <NumberCard icon={Briefcase} tone="coral" value={drives.data ? overview.open.length : "–"} label="Open drives" to="/drives" />
       <NumberCard icon={UserCircle} tone="green" value={Math.round(ready / checklist.length * 100)} suffix="%" label="Profile complete" to="/profile" />
     </NumberRow>
+    {!guest && <PlacedStrip />}
     <ChartRow className="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
       <ChartCard icon={TrendUp} tone="violet" title={semesters.length > 1 ? "CGPA by semester" : "CGPA"} to="/profile">{semesters.length > 1
         ? <AreaChart tone="violet" label="CGPA in each semester" min={Math.max(0, Math.floor(Math.min(...marks) - 1))} max={Math.min(10, Math.ceil(Math.max(...marks) + 0.3))} points={semesters.map(item => ({ id: item.sem, label: `Sem ${item.sem}`, value: Number(item.cgpa), tip: `Semester ${item.sem}: ${item.cgpa}` }))} />
