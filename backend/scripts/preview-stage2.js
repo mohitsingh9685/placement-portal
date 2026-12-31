@@ -133,6 +133,15 @@ try {
   documentStorage.upload = async file => { const key = randomUUID(); documents.set(key, file); return { key }; };
   documentStorage.remove = async key => { documents.delete(key); };
   documentStorage.sign = async key => `http://localhost:9107/__documents/${encodeURIComponent(key)}`;
+  const { default: OffCampus } = await import("../models/OffCampus.js"), later = days => new Date(Date.now() + days * 86400000);
+  await OffCampus.create([
+    { company: "Lumen Retail", link: "https://www.linkedin.com/jobs/view/1", role: "Graduate Trainee", package: "7 LPA", lastDate: later(9), audience: { years: [2027] } },
+    { company: "Cedar Analytics", link: "https://careers.example.com/data", role: "Data Analyst", package: "9 LPA", lastDate: later(3), audience: { courses: ["B.Tech"], branches: ["CSE", "IT"], years: [2027] }, details: "Freshers only. Keep your resume, marksheets and a photo ready before you start.\nThe form takes about ten minutes and cannot be saved halfway. The company emails shortlisted candidates directly." },
+    { company: "Marigold Hotels", link: "https://jobs.example.org", details: "Walk-in interviews every Saturday." },
+    { company: "Tidewater Systems", link: "https://example.net/careers", role: "Embedded Engineer", package: "11 LPA", lastDate: later(20), audience: { branches: ["ECE"] } },
+    { company: "Juniper Foods", link: "https://example.com/intern", role: "Summer Intern", package: "₹25,000 per month", audience: { years: [2028] } },
+    { company: "Old Harbour", link: "https://example.com/old", role: "Clerk", lastDate: later(-4) },
+  ].map((item, index) => ({ ...item, createdBy: fixture.adminId, createdAt: later(-index / 24) })));
   // Placed students with drawn portraits; photos chosen in the preview stay in memory too.
   const { photoStorage } = await import("../services/placedService.js"), { default: PlacedStudent } = await import("../models/PlacedStudent.js");
   const keepPhoto = file => { const key = randomUUID(); documents.set(key, file); return { url: `http://localhost:9107/__documents/${key}`, publicId: key }; };

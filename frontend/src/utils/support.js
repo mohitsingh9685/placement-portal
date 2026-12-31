@@ -1,3 +1,4 @@
+import { yearOf } from "./batch.js";
 // Queries, notices and the placement calendar. Every day here is a day in India, written YYYY-MM-DD.
 const DAY = 86400000, zone = "Asia/Kolkata";
 
@@ -54,6 +55,9 @@ export function updateText({ title, message = "" }) {
   return { ...text, short: company ? `New drive: ${company}` : text.title };
 }
 export const everyone = { courses: [], branches: [], years: [] };
+export const audienceOf = record => ({ courses: record?.audience?.courses || [], branches: record?.audience?.branches || [], years: record?.audience?.years || [] });
+// Something new starts out for the batch on screen; the admin can still change it.
+export const audienceFor = batch => ({ ...everyone, years: yearOf(batch) ? [Number(batch)] : [] });
 export function audienceLabel(audience) {
   const parts = [...(audience?.courses || []), ...(audience?.branches || []), ...(audience?.years || []).map(year => `Class of ${year}`)];
   return parts.length ? parts.join(", ") : "All students";

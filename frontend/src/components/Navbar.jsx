@@ -21,12 +21,14 @@ function linksFor(user) {
   if (!isStaffRole(user.role)) return [
     { to: "/dashboard", label: "Overview", also: ["/placed"] },
     { to: "/drives", label: "Drives", also: ["/student/company"] },
+    ...(isGuestUser(user) ? [] : [{ to: "/off-campus", label: "Off-campus" }]),
     { to: "/applications", label: "Applications" },
     ...(isGuestUser(user) ? [] : [{ to: "/status", label: "Status" }, { to: "/calendar", label: "Calendar" }, { to: "/queries", label: "Queries" }]),
   ];
   return [
     { to: "/admin", label: "Overview", exact: true },
     { to: "/admin/companies", label: "Companies", also: ["/admin/company/", "/admin/edit-company", "/create-company"] },
+    hasPermission(user, "companies.manage") && { to: "/admin/off-campus", label: "Off-campus" },
     hasPermission(user, "students.view") && { to: "/admin/students", label: "Students" },
     hasPermission(user, "attendance.manage") && { to: "/admin/status", label: "Status" },
     hasPermission(user, "reports.view") && { to: "/admin/reports", label: "Reports" },
@@ -73,12 +75,12 @@ export default function Navbar() {
 
       <div className={cn("hidden items-center gap-0.5 lg:flex", staff ? "xl:ml-2" : "lg:ml-4 xl:ml-8")}>
         {links.map(link => <NavLink key={link.to} to={link.to} aria-current={active(link) ? "page" : undefined}
-          className={cn("rounded-lg px-3 py-1.5 text-[13px] leading-5 transition-colors", focus, active(link) ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{link.label}</NavLink>)}
+          className={cn("whitespace-nowrap rounded-lg py-1.5 text-[13px] leading-5 transition-colors", staff ? "px-1.5 xl:px-2 min-[1600px]:px-3" : "px-3", focus, active(link) ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{link.label}</NavLink>)}
       </div>
 
       <form role="search" onSubmit={search} className="ml-auto hidden items-center xl:flex">
         <button type="submit" aria-label="Search" className={tile}><Search weight="bold" className="h-4 w-4" /></button>
-        <input value={term} onChange={event => setTerm(event.target.value)} maxLength={100} aria-label={searchLabel} placeholder={searchLabel} className={cn("h-9 w-[200px] bg-transparent px-3 text-[13px] outline-none", staff && "max-[1399px]:w-[180px]")} />
+        <input value={term} onChange={event => setTerm(event.target.value)} maxLength={100} aria-label={searchLabel} placeholder={staff ? "Search companies" : searchLabel} className={cn("h-9 bg-transparent px-3 text-[13px] outline-none", staff ? "w-[136px] min-[1600px]:w-[200px]" : "w-[200px]")} />
       </form>
 
       <div className="ml-auto flex items-center gap-1.5 xl:ml-6">

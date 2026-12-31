@@ -18,6 +18,7 @@ import AdminViewApplications from "./pages/AdminViewApplications";
 import AdminCompanyRoles from "./pages/AdminCompanyRoles.jsx";
 import Queries from "./pages/Queries.jsx";
 import AdminStatus from "./pages/AdminStatus.jsx";
+import OffCampus from "./pages/OffCampus.jsx";
 import PlacedStudents from "./pages/PlacedStudents.jsx";
 import MyStatus from "./pages/MyStatus.jsx";
 import AdminQueries from "./pages/AdminQueries.jsx";
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/queries" element={<Queries />} />
       <Route path="/status" element={<MyStatus />} />
       <Route path="/calendar" element={<PlacementCalendar />} />
+      <Route path="/off-campus" element={<OffCampus />} />
       <Route path="/placed" element={<PlacedStudents />} />
     </Route>
     <Route element={<RequireSession role="student" requireComplete={false} />}>
@@ -65,6 +67,7 @@ export default function App() {
       <Route path="/admin/students" element={<ByBatch><AdminStudents /></ByBatch>} />
     </Route>
     <Route element={<RequireSession role="admin" permission="companies.manage" />}>
+      <Route path="/admin/off-campus" element={<ByBatch><OffCampus /></ByBatch>} />
       <Route path="/create-company" element={<CreateCompany />} />
       <Route path="/admin/edit-company/:id" element={<EditCompany />} />
     </Route>

@@ -10,6 +10,8 @@ export const yearFilter = batch => chosen(batch) ? { passingYear: batchYear(batc
 export const studentsInBatch = async batch => chosen(batch) ? { student: { $in: await Student.distinct("_id", { role: "student", ...yearFilter(batch) }) } } : {};
 // Roles that take this batch: they name its year, or no year at all.
 export const rolesForBatch = batch => ({ $or: [{ "eligibility.passingYears": { $exists: false } }, { "eligibility.passingYears": { $size: 0 } }, ...(batch === "none" ? [] : [{ "eligibility.passingYears": batch }])] });
+// What was sent to everyone belongs to every batch.
+export const audienceForBatch = batch => chosen(batch) ? { $or: [{ "audience.years.0": { $exists: false } }, ...(batch === "none" ? [] : [{ "audience.years": batch }])] } : {};
 // Someone's own profile wins over the year on the college list.
 export const rosterYear = { $ifNull: ["$student.passingYear", "$passingYear"] };
 

@@ -63,6 +63,9 @@ export function describeAdminActivity(log, context = {}) {
     case "NOTICE_POSTED": return `Posted a notice · ${label(details.title)}`;
     case "NOTICE_UPDATED": return `Updated a notice · ${label(details.title)}`;
     case "NOTICE_DELETED": return `Deleted a notice · ${label(details.title)}`;
+    case "OFF_CAMPUS_ADDED": return `Added ${companyName} to off-campus`;
+    case "OFF_CAMPUS_UPDATED": return `Updated ${companyName} in off-campus`;
+    case "OFF_CAMPUS_REMOVED": return `Removed ${companyName} from off-campus`;
     case "PLACED_STUDENT_ADDED": return `Added ${label(details.title)} to placed students`;
     case "PLACED_STUDENT_UPDATED": return `Updated ${label(details.title)} in placed students`;
     case "PLACED_STUDENT_REMOVED": return `Removed ${label(details.title)} from placed students`;

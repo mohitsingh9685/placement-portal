@@ -10,16 +10,13 @@ import PlacementEvent from "../models/PlacementEvent.js";
 import ApiError from "../utils/ApiError.js";
 import { pageMeta } from "../validators/listValidator.js";
 import { audienceFilter } from "./audienceService.js";
-import { rolesForBatch, studentsInBatch } from "./batchService.js";
+import { audienceForBatch, rolesForBatch, studentsInBatch } from "./batchService.js";
 import { notify, notifyMany } from "./notificationService.js";
 
 const changed = what => new ApiError(409, `This ${what} was changed by someone else. Refresh before saving.`);
 const inTransaction = async work => { let result; await mongoose.connection.transaction(async session => { result = await work(session); }); return result; };
 const audit = (admin, action, target, title, session) => AuditLog.create([{ actor: admin._id, actorModel: "Admin", action, target: String(target), details: { title } }], { session });
 const short = text => text.length > 200 ? `${text.slice(0, 199)}…` : text;
-
-// What was sent to everyone belongs to every batch.
-const forBatch = batch => batch === "" ? {} : { $or: [{ "audience.years.0": { $exists: false } }, ...(batch === "none" ? [] : [{ "audience.years": batch }])] };
 
 // Notices
 const current = () => ({ $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] });
@@ -28,7 +25,7 @@ const listNotices = async (filter, { page, limit }, hidden = "") => {
   return { notices, ...pageMeta(total, { page, limit }) };
 };
 export const studentNotices = (student, query) => listNotices({ $and: [current(), audienceFilter(student)] }, query, "-createdBy -audience -revision");
-export const adminNotices = ({ passingYear, ...query }) => listNotices(forBatch(passingYear), query);
+export const adminNotices = ({ passingYear, ...query }) => listNotices(audienceForBatch(passingYear), query);
 const noticeAlert = notice => ({ title: "New notice", message: `${notice.title}\n${short(notice.body)}`, audience: notice.audience, expiresAt: notice.expiresAt });
 export const createNotice = (admin, input) => inTransaction(async session => {
   const [notice] = await Notice.create([{ ...input, createdBy: admin._id, authorName: admin.name }], { session });
@@ -123,6 +120,6 @@ export async function studentCalendar(student, range) {
 export async function adminCalendar(range) {
   const { passingYear } = range, one = passingYear !== "";
   const [companies, open] = one ? await Promise.all([studentsInBatch(passingYear).then(students => Application.distinct("company", students)), JobRole.distinct("drive", { isActive: { $ne: false }, ...rolesForBatch(passingYear) })]) : [];
-  const [planned, drives] = await Promise.all([events(one ? { $or: [{ applicantsOnly: true, company: { $in: companies } }, { applicantsOnly: { $ne: true }, ...forBatch(passingYear) }] } : {}, range), deadlines({ status: { $ne: "CLOSED" }, ...(one ? { _id: { $in: open } } : {}) }, range)]); // a closed drive no longer has a deadline to wait for
+  const [planned, drives] = await Promise.all([events(one ? { $or: [{ applicantsOnly: true, company: { $in: companies } }, { applicantsOnly: { $ne: true }, ...audienceForBatch(passingYear) }] } : {}, range), deadlines({ status: { $ne: "CLOSED" }, ...(one ? { _id: { $in: open } } : {}) }, range)]); // a closed drive no longer has a deadline to wait for
   return { items: inOrder([...planned.map(event => eventItem(event, true)), ...drives.map(drive => deadlineItem(drive, { status: drive.status }))]), from: range.from, to: range.to };
 }

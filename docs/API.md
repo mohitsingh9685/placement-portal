@@ -1,6 +1,6 @@
 # API reference
 
-The Express API exposes 107 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
+The Express API exposes 111 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
 
 For business rules, read [Workflows](WORKFLOWS.md). See [Getting started](GETTING_STARTED.md) for running the API and [Security](SECURITY.md) for deployment controls.
 
@@ -50,7 +50,7 @@ Pages start at 1 and are capped at 10,000. Paginated responses include `total`, 
 
 - Company `cgpa`: empty, `6-7`, `7-8`, `8+`; `status`: empty, `DRAFT`, `PUBLISHED`, `CLOSED`; `sort`: `latest`, `a-z`, `deadline`. `saved` accepts empty or `true`; `applied` and `eligibility` also accept `false`. Nonempty personal filters require a student session. Visibility restrictions still apply when filtering by status.
 - Application `status`: `ALL`, `APPLIED`, `SHORTLISTED`, `INTERVIEW`, `SELECTED`, `OFFERED`, `PLACED`, `REJECTED`, `WITHDRAWN`; `sort`: `latest`, `oldest`, `high`, `low`, `name`; `requests`: empty, `ANY`, `PENDING`, `APPROVED`, `REJECTED`. `stage` is a round key. Staff role filters must belong to the selected company.
-- `passingYear` is the batch: a graduating year, `none` for students without one, or empty for everyone. The admin lists for companies, applications, students, status, attendance, reports, queries, calendar, notices and placed students accept it, and so do both exports. `GET /api/admin/batches` (any admin) lists the batches with their student counts. See [Batches](WORKFLOWS.md#batches).
+- `passingYear` is the batch: a graduating year, `none` for students without one, or empty for everyone. The admin lists for companies, applications, students, status, attendance, reports, queries, calendar, notices, off-campus and placed students accept it, and so do both exports. `GET /api/admin/batches` (any admin) lists the batches with their student counts. See [Batches](WORKFLOWS.md#batches).
 - Reports share `course`, `branch`, and `passingYear` cohort filters. `/students` additionally uses `search` and `placement` (empty, `PLACED`, `NOT_PLACED`). `/groups` uses `group=branch|year|company`; `search` applies to company groups only. `/overview` ignores list-only filters. `/options` returns options from all registered profiles.
 - Roster `active=true|false` filters access; branch/year filters use submitted student profiles. Notifications use `read=ALL|UNREAD|READ` and `kind=ALL|DRIVE_PUBLISHED|APPLICATION|RESULT|REQUEST|DEADLINE`.
 
@@ -267,6 +267,17 @@ Prefix: `/api/placed`. Sources: [placedRoutes.js](../backend/routes/placedRoutes
 | POST | `/` | `updates.manage` | Form with `name`, `branch`, `company`, `package`, optional `application` and `photo` (JPG, PNG or WEBP up to 5 MB); 201 `{ _id }` |
 | PUT | `/:placedId` | `updates.manage` | The same details plus `revision`, optional `photo` or `removePhoto: true` |
 | DELETE | `/:placedId` | `updates.manage` | `{ success }` |
+
+### Off-campus companies — 4
+
+Prefix: `/api/off-campus`. Sources: [offCampusRoutes.js](../backend/routes/offCampusRoutes.js), [offCampusValidator.js](../backend/validators/offCampusValidator.js).
+
+| Method | Path | Access | Input / result |
+| --- | --- | --- | --- |
+| GET | `/` | Session | `page`, `limit`, `search`; `{ entries: [{ _id, company, link, role, package, details, lastDate, createdAt }], total, … }`, newest first. Students get open companies meant for them. Staff get every audience, plus `audience` and `revision`, and may send `show=ENDED` and `passingYear` |
+| POST | `/` | `companies.manage` | `{ company, link, role?, package?, details?, lastDate?, audience? }` with an `http(s)` link and `lastDate` as `YYYY-MM-DD`; 201 `{ _id }` |
+| PUT | `/:entryId` | `companies.manage` | The same details plus `revision` |
+| DELETE | `/:entryId` | `companies.manage` | `{ success }` |
 
 ### File uploads and viewing — 8
 

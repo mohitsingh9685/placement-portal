@@ -202,6 +202,12 @@ Events and notices go to everyone unless limited by course, branch or graduating
 
 Source: [campusService.js](../backend/services/campusService.js).
 
+## Off-campus companies
+
+Admins with `companies.manage` post a company with a link to its website, LinkedIn page or application form, and choose the courses, branches and batches it is for. Students it applies to see it on their Off-campus page and apply on the company's own site.
+
+The portal does not know who applied, so these companies have no applications, rounds, status, attendance or reports. After its last date a company leaves the student page and moves to Ended for admins.
+
 ## Placed students
 
 Admins with `updates.manage` choose who appears. They can start from an accepted offer, which fills in the details, or type everything. All signed-in students see the name, photo, branch, company and package; the Overview rotates through the latest 20.

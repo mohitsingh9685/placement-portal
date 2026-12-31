@@ -79,6 +79,7 @@ Each role can define its own rounds. `roundsFor(drive, role)` falls back to the 
 | `attendances` | [`Attendance`](../backend/models/Attendance.js): one application's attendance. | Shares its `_id` with the application. One mark per round with who set it and when, plus the derived `missed`, `missedAt` and `attended`. |
 | `studentblocks` | [`StudentBlock`](../backend/models/StudentBlock.js): one block on applying. | Student, reason, length (`DRIVES`/`UNTIL`/`MANUAL`), who blocked, and who lifted it and why. Records are kept after they end. |
 | `participationrules` | [`ParticipationRule`](../backend/models/ParticipationRule.js): warning and block numbers. | Singleton `_id: "college"`, revision. Defaults apply until it is first saved. |
+| `offcampuses` | [`OffCampus`](../backend/models/OffCampus.js): a company hiring outside the college. | Company, link, optional role, package, details and last date (stored as the end of that day in India), audience, revision. No applications or rounds refer to it. |
 | `placedstudents` | [`PlacedStudent`](../backend/models/PlacedStudent.js): someone shown on the placed students page. | Name, branch, company, package, optional graduating year (otherwise the linked student's), optional uploaded photo, revision. When added from an offer, `_id` is the application's ID, so one offer cannot be shown twice, and `student` supplies the current profile photo. Needs no setup script. |
 | `auditlogs` | [`AuditLog`](../backend/models/AuditLog.js): durable administrative event. | Actor ID/model, action, target, details, and creation time. The profile's five-item recent-activity display does not truncate stored audit history. |
 | `migrationruns` | [`MigrationRun`](../backend/models/MigrationRun.js): foundation migration state. | Migration ID, applied/rolled-back status, index readiness, backup reference, summary, and data fingerprint. |
@@ -120,7 +121,7 @@ These explicit fields are part of the service contracts; Mongoose's default `__v
 | `Drive.activityVersion` | Serializes submissions/results with drive edits without making the staff editor stale for every new application. |
 | `Application.recruitmentRevision` | Tracks result, request, and offer activity; participates in stale-offer checks, preview fingerprints, and guarded batch undo. `updatedAt` is also checked for exact batch changes. |
 | `PlacementPolicy.revision`, `ParticipationRule.revision` | Reject stale policy and rule edits. |
-| `StudentQuery.revision`, `Notice.revision`, `PlacementEvent.revision`, `PlacedStudent.revision` | Reject replies, assignments and edits made from an outdated view. |
+| `StudentQuery.revision`, `Notice.revision`, `PlacementEvent.revision`, `PlacedStudent.revision`, `OffCampus.revision` | Reject replies, assignments and edits made from an outdated view. |
 | `PlacementPolicy.activityVersion` | Coordinates offer recording with policy changes and placement recalculation. |
 
 `schemaVersion`, `publishingVersion`, `workflowVersion`, and `placementTrackingVersion` are compatibility markers describing stored record behavior. They are not counters for concurrent editor updates. Existing legacy records can lack some markers; services have explicit fallback behavior.
