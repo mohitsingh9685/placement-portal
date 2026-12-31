@@ -190,6 +190,20 @@ Events and notices go to everyone unless limited by course, branch or graduating
 
 Source: [campusService.js](../backend/services/campusService.js).
 
+## Attendance, status and blocks
+
+Anyone with `attendance.manage` marks applicants `PRESENT`, `ABSENT` or `EXCUSED` for the company talk (PPT) and for each round the student was shortlisted for.
+
+- One company is at most one miss, however many of its rounds were missed. Excused and not-shortlisted rounds never count.
+- Misses are counted afresh after each block. By default 2 misses show a warning and 3 suggest a block; a Super Admin can change both. **Nobody is blocked automatically.**
+- A block lasts for the next N drives, until the end of a chosen day (India time), or until someone lifts it. "Next N drives" counts only published drives the student could otherwise have applied to, and those drives stay closed to them afterwards.
+- A blocked student can still sign in and stays in every process they already applied to. Applying is refused on the server, inside the same transaction that saves an application.
+- Every mark and block records who and when. Students see the reason but not staff names.
+- A student is told about an absence, block or unblock. Absence notices wait five minutes, so a mark corrected in that time is never announced.
+- Uploading a sheet only fills in the page; nothing is saved until the admin presses Save. Blank cells change nothing.
+
+Sources: [attendanceService.js](../backend/services/attendanceService.js), [participationService.js](../backend/services/participationService.js).
+
 ## Changing a workflow safely
 
 Keep authorization and validation on the server, preserve revisions and transaction boundaries, and retain historical snapshots/audit records. Legacy single-role publishing and simple status-update routes remain for older records; current records explicitly reject those shortcuts. Compatibility behavior is not permission to migrate records implicitly in a UI request.

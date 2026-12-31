@@ -44,6 +44,8 @@ try {
   await setupStage7(mongoose.connection, { apply: true });
   const { setupStage8 } = await import("../migrations/stage8.js");
   await setupStage8(mongoose.connection, { apply: true });
+  const { setupStage9 } = await import("../migrations/stage9.js");
+  await setupStage9(mongoose.connection, { apply: true });
   // Emails are kept in memory and shown at /__emails; none is ever sent.
   const { replaceEmailSender } = await import("../config/email.js"), emails = [];
   replaceEmailSender(async email => { emails.push(email); return "preview"; });
@@ -97,6 +99,19 @@ try {
       await Application.create({ student: fixture.studentId, company: extraId, drive: extra.drive._id, role: extra.roles[0]._id, snapshot: { ...applicationSnapshot(await Student.findById(fixture.studentId)), roleTitle: role.title }, status: "APPLIED", workflowVersion: 5 });
     }
   }
+  // Attendance: one student for each status, only in the disposable database.
+  const { saveAttendance } = await import("../services/attendanceService.js"), { blockStudents } = await import("../services/participationService.js"), { default: ParticipationRule } = await import("../models/ParticipationRule.js");
+  await ParticipationRule.create({ _id: "college" });
+  const team = await Admin.findById(fixture.adminId), people = await Student.find({ _id: { $ne: newStudent._id } }).sort({ _id: 1 }).limit(4);
+  for (const [index, name] of ["Northwind Labs", "Helio Systems", "Quanta Foods"].entries()) {
+    const id = await createPublishing(driveSchema.parse({ companyName: name, title: "Campus drive", description: "A disposable drive for testing attendance.", registrationDeadline: new Date(Date.now() + 86400000 * (index + 3)).toISOString(), roles: [{ ...role, resumeRequired: false }], stages: demo.drive.stages.map(({ key, name, kind }) => ({ key, name, kind })) }), fixture.adminId);
+    await changePublishingStatus(id, { status: "PUBLISHED", revision: 0 }, fixture.adminId);
+    const drive = await getPublishing(id, team), apps = [];
+    for (const person of people) apps.push(await Application.create({ student: person._id, company: id, drive: drive.drive._id, role: drive.roles[0]._id, snapshot: { ...applicationSnapshot(person), roleTitle: role.title }, status: "APPLIED", currentStageKey: "applied", currentStageName: "Applied", workflowVersion: 5 }));
+    const missing = apps.filter((_, person) => person === 1 || person === 2 ? true : person === 0 ? index < 2 : false);
+    await saveAttendance(team, id, [{ round: "ppt", mark: "ABSENT", applications: missing.map(app => String(app._id)) }, { round: "ppt", mark: "PRESENT", applications: apps.filter(app => !missing.includes(app)).map(app => String(app._id)) }]);
+  }
+  await blockStudents(team, { students: [String(people[2]._id)], reason: "Missed three company talks", kind: "DRIVES", drives: 5 });
   const { createSession } = await import("../services/authService.js");
   const { setAuthCookies } = await import("../config/cookie.js");
   const { createApp } = await import("../app.js");
@@ -121,7 +136,7 @@ try {
   app.get("/__fixture/:kind", async (req, res) => {
     const user = req.params.kind === "admin" ? await Admin.findById(fixture.adminId)
       : req.params.kind === "limited-admin" ? await Admin.findById(limitedAdmin._id)
-      : await Student.findById(req.params.kind === "new-student" ? newStudent._id : fixture.studentId);
+      : await Student.findById(req.params.kind === "new-student" ? newStudent._id : req.params.kind === "blocked-student" ? people[2]._id : fixture.studentId);
     setAuthCookies(res, await createSession(user));
     res.redirect(process.env.CLIENT_URL);
   });
@@ -146,6 +161,6 @@ try {
     server: { host: "127.0.0.1", port: 5187, strictPort: true },
   });
   await vite.listen();
-  console.log("Synthetic preview only — all changes are discarded on exit.\nSuper Admin: http://localhost:9107/__fixture/admin\nRead-only Admin: http://localhost:9107/__fixture/limited-admin\nStudent: http://localhost:9107/__fixture/student\nFirst-time student: http://localhost:9107/__fixture/new-student\nPress Ctrl+C to stop and remove the temporary database.");
+  console.log("Synthetic preview only — all changes are discarded on exit.\nSuper Admin: http://localhost:9107/__fixture/admin\nRead-only Admin: http://localhost:9107/__fixture/limited-admin\nStudent: http://localhost:9107/__fixture/student\nFirst-time student: http://localhost:9107/__fixture/new-student\nBlocked student: http://localhost:9107/__fixture/blocked-student\nPress Ctrl+C to stop and remove the temporary database.");
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop().then(() => process.exit(0)));
 } catch (error) { console.error(error.message); await stop(); process.exitCode = 1; }

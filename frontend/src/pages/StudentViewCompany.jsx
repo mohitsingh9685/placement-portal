@@ -18,8 +18,8 @@ import { Skeleton } from "../components/ui/skeleton.jsx";
 import { profileChecklist } from "../utils/studentExperience.js";
 import { isDriveOpen, plural } from "../utils/overview.js";
 import { cn } from "@/lib/utils";
-// Once they've applied, "one role per drive" fails by design, so it isn't shown as a requirement they missed.
-const withoutAppliedRule = (report, application) => report && application ? { ...report, checks: report.checks.filter(check => check.label !== "One role per drive") } : report;
+// Once they've applied, "one role per drive" fails by design and a block no longer matters here, so neither is shown as a requirement they missed.
+const withoutAppliedRule = (report, application) => report && application ? { ...report, checks: report.checks.filter(check => !["One role per drive", "Not blocked"].includes(check.label)) } : report;
 export default function StudentViewCompany() {
   const { id } = useParams();
   return <StudentDrive key={id} id={id} />;

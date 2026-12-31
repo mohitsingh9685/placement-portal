@@ -17,13 +17,13 @@ import { updateText } from "../utils/support.js";
 
 const categories = [
   { key: "ALL", label: "All" }, { key: "APPLICATION", label: "Applications" }, { key: "DRIVE_PUBLISHED", label: "New drives" },
-  { key: "RESULT", label: "Results" }, { key: "REQUEST", label: "Requests" }, { key: "DEADLINE", label: "Reminders" },
+  { key: "RESULT", label: "Results" }, { key: "ATTENDANCE", label: "Attendance" }, { key: "REQUEST", label: "Requests" }, { key: "DEADLINE", label: "Reminders" },
   { key: "NOTICE", label: "Notices" }, { key: "EVENT", label: "Events" }, { key: "QUERY", label: "Queries" },
 ];
 
 function NotificationItem({ item, busy, onRead }) {
   const Icon = noticeIcon[item.kind] || Bell, text = updateText(item);
-  const destination = item.query ? `/queries?open=${item.query}` : item.notice || item.event ? "/calendar" : item.application ? `/applications#application-${item.application}` : item.company ? `/student/company/${item.company}` : null;
+  const destination = item.kind === "ATTENDANCE" ? "/status" : item.query ? `/queries?open=${item.query}` : item.notice || item.event ? "/calendar" : item.application ? `/applications#application-${item.application}` : item.company ? `/student/company/${item.company}` : null;
   return <li className="group relative grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-2 transition-colors hover:bg-muted/60 sm:grid-cols-[36px_minmax(0,1fr)_auto] lg:py-1">
     <span aria-hidden="true" className={cn("flex h-9 w-9 items-center justify-center rounded-lg", item.read ? "bg-muted" : "bg-brand text-brand-foreground")}><Icon weight="fill" className="h-4 w-4" /></span>
     <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)] lg:items-baseline lg:gap-6"><h3 className="break-words text-[14px] font-normal leading-5">{!item.read && <span className="sr-only">Unread: </span>}{destination ? <Link to={destination} onClick={() => { if (!item.read) onRead(item._id); }} className="outline-none after:absolute after:inset-0 focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring">{text.title}</Link> : text.title}</h3><p title={item.message} className="whitespace-pre-wrap break-words text-[13px] leading-5 text-muted-foreground lg:truncate lg:whitespace-nowrap">{text.body}</p></div>

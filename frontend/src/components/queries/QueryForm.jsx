@@ -6,8 +6,8 @@ import { field, primaryButton, secondaryButton } from "../styles.js";
 import { cn } from "@/lib/utils";
 import { queryCategories } from "../../utils/support.js";
 
-export default function QueryForm({ query, companyId = "", onSaved, onCancel }) {
-  const [form, setForm] = useState({ category: query?.category || (companyId ? "DRIVE" : ""), subject: query?.subject || "", message: query?.message || "", company: query?.company?._id || companyId });
+export default function QueryForm({ query, companyId = "", about = "", onSaved, onCancel }) {
+  const [form, setForm] = useState({ category: query?.category || about || (companyId ? "DRIVE" : ""), subject: query?.subject || "", message: query?.message || "", company: query?.company?._id || companyId });
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const companies = usePagedQuery("/company", { sort: "a-z", limit: 50 });
   const options = companies.data?.companies || [], change = patch => { setForm(old => ({ ...old, ...patch })); setError(""); };

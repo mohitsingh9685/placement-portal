@@ -9,6 +9,7 @@ import { EMAIL_TOPICS, emailConfig } from "../config/email.js";
 import { getPublishing } from "../services/publishingService.js";
 import { inbox, markNotificationsRead } from "../services/notificationService.js";
 import { deleteQuery, editQuery, followUp, myQueries, myQuery, raiseQuery } from "../services/queryService.js";
+import { studentStatus } from "../services/participationService.js";
 import { studentCalendar, studentNotices } from "../services/campusService.js";
 import { calendarSchema, editQuerySchema, followUpSchema, myQueriesSchema, pageSchema, raiseQuerySchema } from "../validators/supportValidator.js";
 const router = express.Router();
@@ -36,6 +37,7 @@ router.put("/email-alerts", validate(z.object(Object.fromEntries(EMAIL_TOPICS.ma
   await Student.updateOne({ _id: req.user._id }, { $set: { emailOff: off } });
   res.json(emailAlerts(req.user, off));
 }));
+router.get("/status", wrap(async (req, res) => { res.set("Cache-Control", "no-store").json(await studentStatus(req.user._id)); }));
 router.get("/saved", wrap(async (req, res) => {
   res.json({ saved: await SavedOpportunity.find({ student: req.user._id }).sort({ createdAt: -1 }).lean() });
 }));

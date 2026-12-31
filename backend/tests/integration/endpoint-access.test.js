@@ -27,7 +27,7 @@ const Student = (await import("../../models/Student.js")).default;
 const ApprovedStudent = (await import("../../models/ApprovedStudent.js")).default;
 const routers = await Promise.all([
   ["/api/auth", "authRoutes"], ["/api/admin/accounts", "adminRoutes"], ["/api/admin", "adminSupportRoutes"], ["/api/admin/roster", "rosterRoutes"],
-  ["/api/company", "companyRoutes"], ["/api/application", "applicationRoutes"], ["/api/recruitment", "recruitmentRoutes"],
+  ["/api/company", "companyRoutes"], ["/api/application", "applicationRoutes"], ["/api/recruitment", "recruitmentRoutes"], ["/api/participation", "participationRoutes"],
   ["/api/reports", "reportRoutes"], ["/api/student", "studentExperienceRoutes"], ["/api/v1/upload", "upload.routes"], ["/api/jobs", "jobRoutes"],
 ].map(async ([mount, file]) => [mount, (await import(`../../routes/${file}.js`)).default]));
 
@@ -72,6 +72,17 @@ const routes = [
   ["POST", "/api/recruitment/results/:batchId/undo", "rounds.manage"],
   ["GET", "/api/recruitment/companies/:companyId/results", "rounds.manage"],
   ["POST", "/api/recruitment/applications/:applicationId/offer", "offers.manage"],
+  ["GET", "/api/participation/companies/:companyId", "attendance.manage"],
+  ["PUT", "/api/participation/companies/:companyId", "attendance.manage"],
+  ["POST", "/api/participation/companies/:companyId/export", "attendance.manage"],
+  ["POST", "/api/participation/companies/:companyId/import", "attendance.manage"],
+  ["GET", "/api/participation/rules", "attendance.manage"],
+  ["PUT", "/api/participation/rules", "super_admin"],
+  ["POST", "/api/participation/blocks", "attendance.manage"],
+  ["POST", "/api/participation/unblocks", "attendance.manage"],
+  ["GET", "/api/participation/students", "attendance.manage"],
+  ["GET", "/api/participation/students/:studentId", "attendance.manage"],
+  ["GET", "/api/student/status", "student"],
   ["GET", "/api/reports/overview", "reports.view"],
   ["GET", "/api/reports/options", "reports.view"],
   ["GET", "/api/reports/students", "reports.view"],

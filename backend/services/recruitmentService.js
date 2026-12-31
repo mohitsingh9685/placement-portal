@@ -10,6 +10,7 @@ import AuditLog from "../models/AuditLog.js";
 import PlacementPolicy from "../models/PlacementPolicy.js";
 import ApiError from "../utils/ApiError.js";
 import { loadPublishing, roundsFor } from "./publishingService.js";
+import { refreshMisses } from "./participationService.js";
 import { effectiveDetails, exportApplicants } from "./recruiterFiles.js";
 
 const active = ["APPLIED", "SHORTLISTED", "INTERVIEW"];
@@ -121,7 +122,9 @@ async function writeChanges(batch, applications, changes, session, undo = false)
   });
   const result = await Application.bulkWrite(operations, { session, ordered: true, timestamps: false });
   if (result.matchedCount !== changes.length) throw new ApiError(409, "Applications changed. Create a fresh preview.");
-  await notifyChanges(batch, applications.filter(app => changes.some(change => String(change.application) === String(app._id))), session, undo);
+  const changed = applications.filter(app => changes.some(change => String(change.application) === String(app._id)));
+  await refreshMisses(changed, batch.drive, batch.role, session);
+  await notifyChanges(batch, changed, session, undo);
 }
 export async function publishResult(batchId, actor) {
   let output;

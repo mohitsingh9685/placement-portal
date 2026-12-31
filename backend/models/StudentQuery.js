@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-export const queryCategories = ["DRIVE", "APPLICATION", "OFFER", "PROFILE", "TECHNICAL", "OTHER"];
+export const queryCategories = ["DRIVE", "APPLICATION", "ATTENDANCE", "OFFER", "PROFILE", "TECHNICAL", "OTHER"];
 // OPEN waits for the placement team, ANSWERED waits for the student.
 export const queryStatuses = ["OPEN", "ANSWERED", "RESOLVED", "REJECTED"];
 const id = mongoose.Schema.Types.ObjectId;

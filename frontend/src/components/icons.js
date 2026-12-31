@@ -45,3 +45,6 @@ export { LockSimpleIcon as Lock } from "@phosphor-icons/react/dist/csr/LockSimpl
 export { MapPinIcon as MapPin } from "@phosphor-icons/react/dist/csr/MapPin";
 export { MegaphoneIcon as Megaphone } from "@phosphor-icons/react/dist/csr/Megaphone";
 export { PushPinIcon as Pin } from "@phosphor-icons/react/dist/csr/PushPin";
+export { MinusIcon as Minus } from "@phosphor-icons/react/dist/csr/Minus";
+export { ClipboardTextIcon as Clipboard } from "@phosphor-icons/react/dist/csr/ClipboardText";
+export { DownloadSimpleIcon as Download } from "@phosphor-icons/react/dist/csr/DownloadSimple";

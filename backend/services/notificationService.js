@@ -12,10 +12,12 @@ import { audienceFilter } from "./audienceService.js";
 import { queueEmails } from "./emailQueue.js";
 
 const idFor = key => createHash("sha256").update(key).digest("hex");
-export async function notifyMany(recipients, { key, ...fields }, session = null) {
+// The id `notifyMany` gives each student's copy of an update.
+export const notificationId = (key, recipient) => idFor(`${key}:${recipient}`);
+export async function notifyMany(recipients, { key, email = true, ...fields }, session = null) {
   if (!recipients.length) return;
   await Notification.bulkWrite(recipients.map(recipient => ({ updateOne: { filter: { _id: idFor(`${key}:${recipient}`) }, update: { $setOnInsert: { ...fields, recipient, createdAt: new Date() } }, upsert: true } })), { session });
-  await queueEmails(recipients.map(recipient => ({ _id: idFor(`${key}:${recipient}`), ...fields, recipient })), session);
+  if (email) await queueEmails(recipients.map(recipient => ({ _id: idFor(`${key}:${recipient}`), ...fields, recipient })), session);
 }
 // `email: false` keeps an update inside the portal, for things the student has just done themselves.
 export async function notify({ key, email = true, ...fields }, session = null) {

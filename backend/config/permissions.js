@@ -7,6 +7,7 @@ export const PERMISSIONS = [
   { key: "applications.manage", label: "Review student requests", description: "Approve or decline student correction and withdrawal requests.", requires: ["applications.view"] },
   { key: "applications.export", label: "Export applicants", description: "Download submitted applicant details as Excel or CSV.", requires: ["applications.view"] },
   { key: "rounds.manage", label: "Manage recruitment rounds", description: "Preview, publish and correct recruiter shortlist results.", requires: ["applications.view"] },
+  { key: "attendance.manage", label: "Manage attendance and blocks", description: "Mark attendance, see every student’s status, and block or unblock students.", requires: ["students.view", "applications.view"] },
   { key: "offers.manage", label: "Manage offers and placement", description: "Record offers, acceptance, joining, declines and revocations.", requires: ["applications.view"] },
   { key: "resumes.view", label: "View student resumes", description: "Open student resumes and application resume versions.", requires: ["applications.view"] },
   { key: "queries.manage", label: "Answer student queries", description: "Read, answer, assign and close queries raised by students." },

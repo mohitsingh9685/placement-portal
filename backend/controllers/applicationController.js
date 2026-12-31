@@ -14,6 +14,7 @@ import { hasPermission } from "../config/permissions.js";
 import { roundsFor, documentId, publicDocument, getPublishing } from "../services/publishingService.js";
 import { notify } from "../services/notificationService.js";
 import { getPlacementPolicy, placementRestriction } from "../services/offerService.js";
+import { blockRestriction, studentBlock } from "../services/participationService.js";
 import { listApplications } from "../services/applicationListService.js";
 
 export function staffApplications(applications, user) {
@@ -54,6 +55,7 @@ export async function getApplicationPreview(req, res, next) {
   try {
     const company = await getPublishing(req.params.companyId, req.user);
     const restriction = placementRestriction(req.user, company.drive, await getPlacementPolicy());
+    const state = await studentBlock(req.user._id), blocked = state && blockRestriction(state, await Drive.findById(company.drive._id).select("publishedAt createdAt").lean());
     let resumeError = "";
     try { await validateResume(req.user, true); } catch (error) { if (error.statusCode !== 400) throw error; resumeError = error.message; }
     const application = await Application.findOne({ student: req.user._id, drive: company.drive._id });
@@ -62,6 +64,7 @@ export async function getApplicationPreview(req, res, next) {
       roles: company.roles.map(role => {
         const checks = [
           { label: "Applications open", passed: open && role.isActive !== false && !role.finalizedStages?.includes("applied"), message: "Registration closed" },
+          { label: "Not blocked", passed: !blocked, message: blocked || "You can apply to drives" },
           { label: "College placement policy", passed: !restriction, message: restriction || "Further applications allowed" },
           ...eligibilityChecks(req.user, role.eligibility),
           { label: role.resumeRequired ? "Required resume" : "Resume (optional)", passed: !resumeError || (!role.resumeRequired && !req.user.resume?.key), message: resumeError || "Resume ready" },
@@ -97,6 +100,8 @@ export async function applyToCompany(req, res, next) {
       if (role.finalizedStages?.includes("applied")) throw new ApiError(409, "The application round has been finalized for this role");
       const restriction = placementRestriction(student, drive, await getPlacementPolicy(session));
       if (restriction) throw new ApiError(403, restriction);
+      const blocked = blockRestriction(await studentBlock(student._id, session), drive);
+      if (blocked) throw new ApiError(403, blocked);
       checkEligibility(student, role.eligibility);
       await validateResume(student, role.resumeRequired, session);
       if (await Application.exists({ student: req.user._id, drive: drive._id }).session(session)) throw new ApiError(409, "You have already applied to a role in this drive");

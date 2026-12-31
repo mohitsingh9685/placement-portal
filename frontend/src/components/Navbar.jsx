@@ -21,12 +21,13 @@ function linksFor(user) {
     { to: "/dashboard", label: "Overview" },
     { to: "/drives", label: "Drives", also: ["/student/company"] },
     { to: "/applications", label: "Applications" },
-    ...(isGuestUser(user) ? [] : [{ to: "/calendar", label: "Calendar" }, { to: "/queries", label: "Queries" }]),
+    ...(isGuestUser(user) ? [] : [{ to: "/status", label: "Status" }, { to: "/calendar", label: "Calendar" }, { to: "/queries", label: "Queries" }]),
   ];
   return [
     { to: "/admin", label: "Overview", exact: true },
     { to: "/admin/companies", label: "Companies", also: ["/admin/company/", "/admin/edit-company", "/create-company"] },
     hasPermission(user, "students.view") && { to: "/admin/students", label: "Students" },
+    hasPermission(user, "attendance.manage") && { to: "/admin/status", label: "Status" },
     hasPermission(user, "reports.view") && { to: "/admin/reports", label: "Reports" },
     hasPermission(user, "queries.manage") && { to: "/admin/queries", label: "Queries" },
     { to: "/admin/calendar", label: "Calendar" },

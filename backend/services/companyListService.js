@@ -5,6 +5,7 @@ import ApiError from "../utils/ApiError.js";
 import { hasPermission } from "../config/permissions.js";
 import { normalizeBranch, normalizeCourse, academicKey } from "../config/academicPrograms.js";
 import { supportsDiplomaEntry } from "./educationService.js";
+import { studentBlock } from "./participationService.js";
 import { getPlacementPolicy, placementRestriction } from "./offerService.js";
 import { visibleGraph } from "./publishingService.js";
 import { companyListSchema, escapeRegex, pageMeta } from "../validators/listValidator.js";
@@ -64,12 +65,14 @@ export async function pagedCompanies(user, rawQuery) {
   if (query.saved) filter["saved.0"] = { $exists: true };
   if (query.applied) filter["applied.0"] = { $exists: query.applied === "true" };
   if (query.eligibility) filter.eligible = query.eligibility === "true";
+  const block = student ? await studentBlock(user._id) : null;
+  const blockCheck = !block ? true : block.active ? false : { $gt: [{ $ifNull: ["$drive.publishedAt", "$drive.createdAt"] }, block.through] };
   const policy = student ? await getPlacementPolicy() : null;
   const resumeAvailable = !student || !user.resume?.key || (user.resume.versionId && await ResumeVersion.exists({ _id: user.resume.versionId, student: user._id, key: user.resume.key }));
   const policyCheck = !student || !placementRestriction(user, { dreamOpportunity: false }, policy) ? true : policy.furtherApplications === "DREAM_ONLY" ? { $eq: ["$drive.dreamOpportunity", true] } : false;
   const pipeline = [
     { $project: { companyName: 1, defaultDrive: 1, createdAt: 1, compensation: 1, ctc: 1, minCgpa: 1, maxBacklogsAllowed: 1 } },
-    { $lookup: { from: "drives", localField: "defaultDrive", foreignField: "_id", pipeline: [{ $project: { company: 1, title: 1, status: 1, registrationDeadline: 1, dreamOpportunity: 1, driveDate: 1 } }], as: "drive" } }, { $unwind: "$drive" },
+    { $lookup: { from: "drives", localField: "defaultDrive", foreignField: "_id", pipeline: [{ $project: { company: 1, title: 1, status: 1, registrationDeadline: 1, dreamOpportunity: 1, driveDate: 1, publishedAt: 1, createdAt: 1 } }], as: "drive" } }, { $unwind: "$drive" },
     { $match: { $expr: { $eq: ["$_id", "$drive.company"] }, ...(!publisher ? { "drive.status": { $ne: "DRAFT" } } : {}) } },
     { $lookup: { from: "jobroles", localField: "drive._id", foreignField: "drive", pipeline: [{ $match: roleFilter }, { $sort: { order: 1, _id: 1 } }, { $project: { title: 1, location: 1, jobType: 1, compensation: 1, eligibility: 1, isActive: 1, finalizedStages: 1, resumeRequired: 1 } }], as: "roles" } },
     ...(conditions.length ? [{ $lookup: { from: "jobroles", localField: "drive._id", foreignField: "drive", pipeline: [{ $match: roleMatch }, { $limit: 1 }, { $project: { _id: 1 } }], as: "matchingRoles" } }] : []),
@@ -78,7 +81,7 @@ export async function pagedCompanies(user, rawQuery) {
       { $lookup: { from: "savedopportunities", localField: "_id", foreignField: "company", pipeline: [{ $match: { student: user._id } }, { $limit: 1 }, { $project: { _id: 1 } }], as: "saved" } },
       { $lookup: { from: "jobroles", localField: "drive._id", foreignField: "drive", pipeline: [{ $match: resumeAvailable ? eligibleRoleFilter(user) : { $expr: false } }, { $limit: 1 }, { $project: { _id: 1 } }], as: "eligibleRoles" } },
     ] : []),
-    { $set: { eligible: student ? { $and: [policyCheck, { $eq: [{ $size: "$applied" }, 0] }, { $eq: ["$drive.status", "PUBLISHED"] }, { $or: [{ $eq: [{ $ifNull: ["$drive.registrationDeadline", null] }, null] }, { $gt: ["$drive.registrationDeadline", new Date()] }] }, { $gt: [{ $size: "$eligibleRoles" }, 0] }] } : false } },
+    { $set: { eligible: student ? { $and: [policyCheck, blockCheck, { $eq: [{ $size: "$applied" }, 0] }, { $eq: ["$drive.status", "PUBLISHED"] }, { $or: [{ $eq: [{ $ifNull: ["$drive.registrationDeadline", null] }, null] }, { $gt: ["$drive.registrationDeadline", new Date()] }] }, { $gt: [{ $size: "$eligibleRoles" }, 0] }] } : false } },
     { $facet: {
       summary: [{ $group: { _id: null, companies: { $sum: 1 }, eligible: { $sum: { $cond: ["$eligible", 1, 0] } } } }],
       total: [{ $match: filter }, { $count: "count" }], items: [{ $match: filter },

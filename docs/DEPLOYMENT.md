@@ -59,6 +59,7 @@ node --env-file=backend/.env backend/scripts/setup-stage5.js --database PROJECT_
 node --env-file=backend/.env backend/scripts/setup-stage6.js --database PROJECT_DATABASE
 node --env-file=backend/.env backend/scripts/setup-stage7.js --database PROJECT_DATABASE
 node --env-file=backend/.env backend/scripts/setup-stage8.js --database PROJECT_DATABASE
+node --env-file=backend/.env backend/scripts/setup-stage9.js --database PROJECT_DATABASE
 ```
 
 | Script | Purpose |
@@ -69,6 +70,7 @@ node --env-file=backend/.env backend/scripts/setup-stage8.js --database PROJECT_
 | `setup-stage6.js` | List/report indexes on current collections. |
 | `setup-stage7.js` | Student query, notice and calendar collections/indexes. Ordinary admins then need `queries.manage` or `updates.manage` granted on the Admins page. |
 | `setup-stage8.js` | Email waiting list and daily run records. Apply it before turning email on. |
+| `setup-stage9.js` | Attendance, block and rule collections/indexes. Ordinary admins then need `attendance.manage` granted on the Admins page. |
 
 These commands default to inspection. The setup inspections describe intended definitions; they are not a complete comparison of all live indexes. After reviewing the target and output, repeat each required command with `--apply`, in the same order. The setup scripts are additive and repeatable; they do not drop existing indexes. A failed or interrupted foundation migration can be rerun after resolving its reported conflict.
 

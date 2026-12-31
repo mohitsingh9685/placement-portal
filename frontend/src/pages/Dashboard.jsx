@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
 import Pagination from "../components/Pagination.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import BlockBanner from "../components/attendance/BlockBanner.jsx";
 import FilterBar from "../components/FilterBar.jsx";
 import FilterSelect from "../components/FilterSelect.jsx";
 import OpportunityCard, { driveColumns } from "../components/OpportunityCard.jsx";
@@ -58,6 +59,7 @@ function DriveList({ initialSearch }) {
         {!guest && [[false, "All drives"], [true, "Saved"]].map(([value, label]) => <button type="button" key={label} onClick={() => setSavedOnly(value)} aria-pressed={savedOnly === value} className={cn("rounded-lg px-3.5 py-2 text-[13px] leading-5 transition-colors", focusRing, savedOnly === value ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{label}</button>)}
       </PageHeader>
 
+      {!guest && <BlockBanner />}
       <FilterBar label="Filter drives" search={filters.search} onSearch={value => filter("search", value)} placeholder="Company, role or branch" changed={changed} onReset={resetFilters} className="mb-1.5">{selects}</FilterBar>
       {programsError && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 p-4 text-[13px] text-destructive">{programsError} <button type="button" onClick={retry} className="underline">Retry</button></p>}
 

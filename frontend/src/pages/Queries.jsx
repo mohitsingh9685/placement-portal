@@ -54,7 +54,7 @@ export default function Queries() {
     header={<PageHeader title="Queries" kicker={data ? answered ? `${plural(answered, "reply", "replies")} to read` : waiting ? `${waiting} waiting for a reply` : "" : ""}>
       <Segmented label="Show queries" value={status} onChange={value => { setStatus(value); setPage(1); show({}); }} options={[["", "All"], ["ACTIVE", "Open"], ["CLOSED", "Closed"]]} />
       <button type="button" onClick={() => show({ new: "1" })} className={cn(primaryButton, "bg-brand text-brand-foreground")}><Plus weight="bold" className="h-4 w-4" />New query</button></PageHeader>}>
-    {composing ? <QueryForm key={params.get("company") || "new"} companyId={params.get("company") || ""} onCancel={asking && data?.queries.length ? () => show({}) : null} onSaved={query => { setStatus(""); setPage(1); list.refresh(); show({ open: query._id }); }} />
+    {composing ? <QueryForm key={params.get("company") || "new"} companyId={params.get("company") || ""} about={params.get("about") === "attendance" ? "ATTENDANCE" : ""} onCancel={asking && data?.queries.length ? () => show({}) : null} onSaved={query => { setStatus(""); setPage(1); list.refresh(); show({ open: query._id }); }} />
       : selected ? <Conversation key={selected} id={selected} onChanged={list.refresh} onDeleted={() => { list.refresh(); show({}); }} /> : null}
   </QueryLayout>;
 }

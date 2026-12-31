@@ -1,6 +1,6 @@
 # API reference
 
-The Express API exposes 87 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
+The Express API exposes 101 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
 
 For business rules, read [Workflows](WORKFLOWS.md). See [Getting started](GETTING_STARTED.md) for running the API and [Security](SECURITY.md) for deployment controls.
 
@@ -236,6 +236,24 @@ Prefix: `/api/admin`. Query routes require `queries.manage`. Any active admin ca
 | POST, PUT, DELETE | `/notices`, `/notices/:noticeId` | `{ title, body, link, pinned, audience, expiresAt }`; PUT adds `revision` |
 
 `audience` is `{ courses, branches, years }`; an empty list means everyone.
+
+### Attendance, status and blocks — 11
+
+Staff routes have the prefix `/api/participation` and require `attendance.manage`; changing the rules is for Super Admins only. Sources: [participationRoutes.js](../backend/routes/participationRoutes.js), [participationValidator.js](../backend/validators/participationValidator.js).
+
+| Method | Path | Input / result |
+| --- | --- | --- |
+| GET | `/companies/:companyId` | Optional `roleId`; `{ company, rounds, rows, rules }`, one row per applicant |
+| PUT | `/companies/:companyId` | `{ changes: [{ round, mark, applications }] }`; mark is `PRESENT`, `ABSENT`, `EXCUSED` or empty to clear; `{ saved }` |
+| POST | `/companies/:companyId/export` | `{ roleId?, format }` with `xlsx` or `csv`; returns the file |
+| POST | `/companies/:companyId/import` | Multipart `file` up to 2 MB, optional `roleId` query; `{ changes, count, students, problems, problemCount }`. **Saves nothing**: send `changes` to the PUT route |
+| GET | `/rules` | `{ warnAt, suggestAt, drives, revision }` |
+| PUT | `/rules` | Same fields; Super Admin only |
+| GET | `/students` | `page`, `limit`, `search`, `branch`, `passingYear`, `status` (`CLEAR`/`WARNING`/`SUGGESTED`/`BLOCKED`); `{ entries, counts, all, rules, … }` |
+| GET | `/students/:studentId` | Student ID; status, every company with its marks, and block history |
+| POST | `/blocks` | `{ students, reason, kind }` with `drives` for `DRIVES`, `until` (`YYYY-MM-DD`) for `UNTIL`, nothing more for `MANUAL`; 201 `{ blocked, skipped }` |
+| POST | `/unblocks` | `{ students, reason }`; `{ unblocked, skipped }` |
+| GET | `/api/student/status` | Student only (full path shown); the student's own record, without staff names |
 
 ### File uploads and viewing — 8
 

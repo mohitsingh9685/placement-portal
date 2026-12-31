@@ -1,7 +1,7 @@
 // Queries, notices and the placement calendar. Every day here is a day in India, written YYYY-MM-DD.
 const DAY = 86400000, zone = "Asia/Kolkata";
 
-export const queryCategories = [["DRIVE", "Drive"], ["APPLICATION", "Application"], ["OFFER", "Offer"], ["PROFILE", "Profile"], ["TECHNICAL", "Technical"], ["OTHER", "Other"]];
+export const queryCategories = [["DRIVE", "Drive"], ["APPLICATION", "Application"], ["ATTENDANCE", "Attendance"], ["OFFER", "Offer"], ["PROFILE", "Profile"], ["TECHNICAL", "Technical"], ["OTHER", "Other"]];
 export const categoryLabel = value => queryCategories.find(([key]) => key === value)?.[1] || "Other";
 // The same status reads differently depending on whose turn it is.
 const statuses = {

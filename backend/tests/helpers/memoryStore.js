@@ -11,6 +11,7 @@ import Company from "../../models/Company.js";
 import Application from "../../models/Application.js";
 import ResumeVersion from "../../models/ResumeVersion.js";
 import PlacementPolicy from "../../models/PlacementPolicy.js";
+import StudentBlock from "../../models/StudentBlock.js";
 import Notification from "../../models/Notification.js";
 import { isStaffRole, PERMISSION_KEYS } from "../../config/permissions.js";
 
@@ -47,6 +48,7 @@ export function installMemoryStore() {
     return user;
   }
   replace(PlacementPolicy, "findById", () => query(null));
+  replace(StudentBlock, "aggregate", () => query([]));
   replace(Student, "findById", (id) => query(students.get(String(id)) || null));
   replace(Admin, "findById", (id) => query(admins.get(String(id)) || null));
   replace(Admin, "findOne", async ({ email }) => [...admins.values()].find(user => user.email === email) || null);

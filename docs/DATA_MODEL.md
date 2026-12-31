@@ -76,6 +76,9 @@ Each role can define its own rounds. `roundsFor(drive, role)` falls back to the 
 | `studentqueries` | [`StudentQuery`](../backend/models/StudentQuery.js): a student's question and its conversation. | Student, category, optional company, status (`OPEN`/`ANSWERED`/`RESOLVED`/`REJECTED`), assignee, revision, and entries. `NOTE` and `ASSIGNED` entries are staff-only and are removed from student responses. |
 | `notices` | [`Notice`](../backend/models/Notice.js): college announcement. | Author, audience, pinned flag, optional link and expiry, revision. |
 | `placementevents` | [`PlacementEvent`](../backend/models/PlacementEvent.js): test, interview, talk or other date. | Author, audience or one company's applicants, start/end, venue, link, revision. Drive deadlines on the calendar are read from `drives`, not stored here. |
+| `attendances` | [`Attendance`](../backend/models/Attendance.js): one application's attendance. | Shares its `_id` with the application. One mark per round with who set it and when, plus the derived `missed`, `missedAt` and `attended`. |
+| `studentblocks` | [`StudentBlock`](../backend/models/StudentBlock.js): one block on applying. | Student, reason, length (`DRIVES`/`UNTIL`/`MANUAL`), who blocked, and who lifted it and why. Records are kept after they end. |
+| `participationrules` | [`ParticipationRule`](../backend/models/ParticipationRule.js): warning and block numbers. | Singleton `_id: "college"`, revision. Defaults apply until it is first saved. |
 | `auditlogs` | [`AuditLog`](../backend/models/AuditLog.js): durable administrative event. | Actor ID/model, action, target, details, and creation time. The profile's five-item recent-activity display does not truncate stored audit history. |
 | `migrationruns` | [`MigrationRun`](../backend/models/MigrationRun.js): foundation migration state. | Migration ID, applied/rolled-back status, index readiness, backup reference, summary, and data fingerprint. |
 | `migrationbackups` | [`MigrationBackup`](../backend/models/MigrationBackup.js): reversible migration operations. | Migration backup ID, target collection/source ID, and before/after records. These are sensitive data copies, not ordinary application history. |
@@ -115,7 +118,7 @@ These explicit fields are part of the service contracts; Mongoose's default `__v
 | `Drive.revision` | Rejects stale publishing, role, status, and document changes; can also detect stale application review. |
 | `Drive.activityVersion` | Serializes submissions/results with drive edits without making the staff editor stale for every new application. |
 | `Application.recruitmentRevision` | Tracks result, request, and offer activity; participates in stale-offer checks, preview fingerprints, and guarded batch undo. `updatedAt` is also checked for exact batch changes. |
-| `PlacementPolicy.revision` | Rejects stale policy edits. |
+| `PlacementPolicy.revision`, `ParticipationRule.revision` | Reject stale policy and rule edits. |
 | `StudentQuery.revision`, `Notice.revision`, `PlacementEvent.revision` | Reject replies, assignments and edits made from an outdated view. |
 | `PlacementPolicy.activityVersion` | Coordinates offer recording with policy changes and placement recalculation. |
 
@@ -151,6 +154,8 @@ The historical script names are stable operational interfaces. Their numbers are
 | [`setup-stage5.js`](../backend/scripts/setup-stage5.js) | Creates recruiter-result/policy collections and indexes plus application indexes. Inserts the default college policy only if absent, preserving later policy edits. |
 | [`setup-stage6.js`](../backend/scripts/setup-stage6.js) | Adds declared list/report indexes to existing model collections without rewriting records or dropping existing indexes. |
 | [`setup-stage7.js`](../backend/scripts/setup-stage7.js) | Creates the query, notice and event collections and their indexes. |
+| [`setup-stage8.js`](../backend/scripts/setup-stage8.js) | Creates the email waiting list and daily run collections and their indexes. |
+| [`setup-stage9.js`](../backend/scripts/setup-stage9.js) | Creates the attendance, block and rule collections and their indexes. |
 | [`bootstrap-super-admin.js`](../backend/scripts/bootstrap-super-admin.js) | Promotes the initial existing active administrator through the account service. Repeat behavior recognizes an already-promoted account; it does not create a general bypass for later staff management. |
 
 Database scripts default to inspection unless their mutation flag is supplied. Migration/setup scripts require an exact database name matching the configured URI, preferring `MIGRATION_MONGO_URI` over `MONGO_URI`. Follow [Deployment](DEPLOYMENT.md) for the actual commands, preparation order, backup, and rollout checks.

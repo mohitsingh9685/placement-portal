@@ -8,6 +8,7 @@ import Pagination from "../components/Pagination.jsx";
 import Navbar from "../components/Navbar.jsx";
 import AdminApplicationRequests from "../components/AdminApplicationRequests.jsx";
 import Notice from "../components/Notice.jsx";
+import AttendanceSheet from "../components/attendance/AttendanceSheet.jsx";
 import AdminApplicantDialog from "../components/AdminApplicantDialog.jsx";
 import ApplicantRow, { applicantColumns } from "../components/ApplicantRow.jsx";
 import BackLink from "../components/BackLink.jsx";
@@ -36,7 +37,7 @@ export default function AdminViewApplications() {
 function ApplicationView({ id, roleId }) {
   const { user } = useAuth(), navigate = useNavigate(), [now] = useState(() => Date.now());
   const [params, setParams] = useSearchParams();
-  const canCompanies = hasPermission(user, "companies.manage"), canResumes = hasPermission(user, "resumes.view"), canRounds = hasPermission(user, "rounds.manage"), canExport = hasPermission(user, "applications.export");
+  const canCompanies = hasPermission(user, "companies.manage"), canResumes = hasPermission(user, "resumes.view"), canRounds = hasPermission(user, "rounds.manage"), canExport = hasPermission(user, "applications.export"), canAttendance = hasPermission(user, "attendance.manage");
   const [search, setSearch] = useState(""), [sort, setSort] = useState("latest"), [stage, setStage] = useState(""), [status, setStatus] = useState("ALL"), [selection, setSelection] = useState({}), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [page, setPage] = useState(1), [requestPage, setRequestPage] = useState(1), [requestStatus, setRequestStatus] = useState("PENDING");
   const [inspection, setInspection] = useState(null), [notice, setNotice] = useState(""), [savedCompany, setSavedCompany] = useState(null);
@@ -57,7 +58,7 @@ function ApplicationView({ id, roleId }) {
   const loading = companyQuery.loading && !company, listLoading = list.loading || term !== search;
   const multipleRoles = company?.roles.length > 1, changed = Boolean(search || stage || status !== "ALL" || sort !== "latest");
   const pendingRequests = totals?.requestCount || 0;
-  const sections = [["applicants", "Applicants"], ["requests", "Requests"], ...(canRounds ? [["results", "Publish results"], ["history", "Past results"]] : []), ...(canExport ? [["export", "Export"]] : [])];
+  const sections = [["applicants", "Applicants"], ["requests", "Requests"], ...(canAttendance ? [["attendance", "Attendance"]] : []), ...(canRounds ? [["results", "Publish results"], ["history", "Past results"]] : []), ...(canExport ? [["export", "Export"]] : [])];
   const wanted = params.get("view"), section = sections.some(([key]) => key === wanted) ? wanted : "applicants";
   function setSection(key) { setParams(old => { const next = new URLSearchParams(old); if (key === "applicants") next.delete("view"); else next.set("view", key); return next; }, { replace: true }); }
   function chooseRole(next) { const query = new URLSearchParams({ ...(next ? { roleId: next } : {}), ...(section !== "applicants" ? { view: section } : {}) }).toString(); navigate(`/admin/company/${id}/applications${query ? `?${query}` : ""}`); }
@@ -82,7 +83,7 @@ function ApplicationView({ id, roleId }) {
         </header>
 
         <div className="mb-1.5 flex shrink-0 items-center justify-between gap-4">
-          <nav aria-label="Recruitment tools" className="flex min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none] max-sm:-mx-4 max-sm:px-4">{sections.map(([key, title]) => <button key={key} type="button" aria-pressed={section === key} aria-controls={`recruitment-${key}`} onClick={() => { setNotice(""); setSection(key); }} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5", section === key ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{title}{key === "requests" && pendingRequests > 0 && <span className="rounded-[5px] bg-brand px-1.5 text-[12px] leading-[18px] text-brand-foreground"><span className="sr-only">Awaiting review: </span>{pendingRequests}</span>}</button>)}</nav>
+          <nav aria-label="Recruitment tools" className="flex min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none] max-sm:-mx-3 max-sm:px-3">{sections.map(([key, title]) => <button key={key} type="button" aria-pressed={section === key} aria-controls={`recruitment-${key}`} onClick={() => { setNotice(""); setSection(key); }} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5", section === key ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{title}{key === "requests" && pendingRequests > 0 && <span className="rounded-[5px] bg-brand px-1.5 text-[12px] leading-[18px] text-brand-foreground"><span className="sr-only">Awaiting review: </span>{pendingRequests}</span>}</button>)}</nav>
           {user.role === "super_admin" && <Link to="/admin/accounts#placement-rules" className={cn("hidden shrink-0 rounded text-[13px] text-muted-foreground underline-offset-4 hover:underline lg:block", focusRing)}>Placement rules</Link>}
         </div>
 
@@ -110,6 +111,8 @@ function ApplicationView({ id, roleId }) {
           {requests.loading ? <Rows label="Loading requests…" /> : requests.data?.applications.length ? <div className="fill"><AdminApplicationRequests applications={requests.data.applications} canManage={hasPermission(user, "applications.manage")} canViewResumes={canResumes} onUpdated={reload} /></div> : !requests.error && <div className={cn(panel, "py-12 text-center")}><h2 className="text-[18px] font-normal tracking-[-0.02em]">{requestStatus === "PENDING" ? "Nothing to review" : "No requests yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">Corrections and withdrawals from students appear here.</p></div>}
           {(requests.data?.pages || 1) > 1 && <Pagination data={requests.data} page={requestPage} onPage={setRequestPage} loading={requests.loading} label="applications with requests" />}
         </section>
+
+        {section === "attendance" && <section id="recruitment-attendance" aria-label="Attendance" className="fill-stack"><AttendanceSheet company={company} roleId={roleId} /></section>}
 
         <div className="fill" hidden={!["results", "history", "export"].includes(section)}><RecruitmentWorkspace company={company} role={role} user={user} section={section} selectedEmails={apps.filter(app => selected.includes(app._id)).map(app => details(app).email)} onChooseRole={chooseRole} onUpdated={reload} /></div>
       </>}

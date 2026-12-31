@@ -9,6 +9,7 @@ const emailId = notificationId => `n:${notificationId}`;
 const firstLine = text => text.split("\n")[0];
 // Where the button in each email leads.
 function linkFor(item) {
+  if (item.kind === "ATTENDANCE") return { label: "See your status", path: "/status" };
   if (item.query) return { label: "Open your query", path: `/queries?open=${item.query}` };
   if (item.application) return { label: "Open your application", path: `/applications#application-${item.application}` };
   if (item.notice || item.event) return { label: "Open the calendar", path: "/calendar" };
@@ -32,8 +33,8 @@ export async function queueEmails(notifications, session = null) {
   const now = Date.now();
   await EmailMessage.bulkWrite(list.map(item => ({ updateOne: { filter: { _id: emailId(item._id) }, update: { $setOnInsert: {
     student: item.recipient, topic: topics[item.kind] || "applications", priority: 0, state: "PENDING", attempts: 0, createdAt: new Date(now),
-    // Results wait five minutes, so one that is undone straight away is never emailed.
-    nextAttemptAt: new Date(now + (item.kind === "RESULT" ? 5 * MINUTE : 0)), giveUpAt: new Date(now + 72 * HOUR),
+    // Results and attendance wait five minutes, so one that is undone straight away is never emailed.
+    nextAttemptAt: new Date(now + (["RESULT", "ATTENDANCE"].includes(item.kind) ? 5 * MINUTE : 0)), giveUpAt: new Date(now + 72 * HOUR),
     content: { subject: ["QUERY", "EVENT"].includes(item.kind) ? `${item.title}: ${firstLine(item.message)}` : heading(item), heading: heading(item), message: item.message, link: linkFor(item) },
   } }, upsert: true } })), { session, ordered: true });
 }

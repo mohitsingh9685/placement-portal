@@ -5,6 +5,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import compression from "compression";
 import recruitmentRoutes from "./routes/recruitmentRoutes.js";
+import participationRoutes from "./routes/participationRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import rosterRoutes from "./routes/rosterRoutes.js";
 import adminSupportRoutes from "./routes/adminSupportRoutes.js";
@@ -31,6 +32,7 @@ export function createApp({ rateLimit = true } = {}) {
   app.use("/api/admin/roster/imports", express.json({ limit: "2mb" }));
   app.use("/api/company", express.json({ limit: "1mb" }));
   app.use("/api/recruitment", express.json({ limit: "300kb" }));
+  app.use("/api/participation", express.json({ limit: "1mb" }));
   app.use(express.json({ limit: "100kb" }), express.urlencoded({ extended: false, limit: "100kb" }));
   if (rateLimit) app.use(rateLimiter);
   app.get("/health", (req, res) => res.json({ success: true, message: "Server is healthy" }));
@@ -42,6 +44,7 @@ export function createApp({ rateLimit = true } = {}) {
   app.use("/api/admin", adminSupportRoutes);
   app.use("/api/company", companyRoutes);
   app.use("/api/recruitment", recruitmentRoutes);
+  app.use("/api/participation", participationRoutes);
   app.use("/api/reports", reportRoutes);
   app.use("/api/application", applicationRoutes);
   app.use("/api/student", studentExperienceRoutes);

@@ -15,7 +15,7 @@ import { driveFit, greeting, studentNextStep, studentOverview, timeAgo } from ".
 import { calendarRange, dayKey, updateText } from "../utils/support.js";
 
 const FIT = [["You qualify", "green"], ["CGPA", "amber"], ["Backlogs", "coral"], ["Course or year", "violet"], ["Other", "mute"]];
-const TONES = { DRIVE_PUBLISHED: "amber", RESULT: "green", APPLICATION: "violet", REQUEST: "violet", QUERY: "coral", DEADLINE: "coral", EVENT: "pink", NOTICE: "pink" };
+const TONES = { DRIVE_PUBLISHED: "amber", RESULT: "green", APPLICATION: "violet", REQUEST: "violet", QUERY: "coral", DEADLINE: "coral", EVENT: "pink", NOTICE: "pink", ATTENDANCE: "coral" };
 
 export default function StudentOverview() {
   const { user } = useAuth(), guest = Boolean(user?.isGuest);
@@ -33,7 +33,7 @@ export default function StudentOverview() {
   const lowest = Object.values(standing.roles.reduce((all, role) => ({ ...all, [role.company]: all[role.company]?.cutoff <= role.cutoff ? all[role.company] : role }), {}));
   const cutoffs = lowest.sort((a, b) => Math.abs(a.cutoff - cgpa) - Math.abs(b.cutoff - cgpa)).slice(0, 8).sort((a, b) => a.cutoff - b.cutoff);
   const step = !drives.loading && !mine.loading && !calendar.loading && !queries.loading && !drives.error && !mine.error && studentNextStep({ user, overview, applications, events: calendar.data?.items, queries: queries.data?.queries, now });
-  const updateLink = item => item.query ? `/queries?open=${item.query}` : item.notice || item.event ? "/calendar" : item.application ? `/applications#application-${item.application}` : item.company ? `/student/company/${item.company}` : "/notifications";
+  const updateLink = item => item.kind === "ATTENDANCE" ? "/status" : item.query ? `/queries?open=${item.query}` : item.notice || item.event ? "/calendar" : item.application ? `/applications#application-${item.application}` : item.company ? `/student/company/${item.company}` : "/notifications";
 
   return <OverviewLayout title={`${greeting(now)}, ${guest ? "guest" : user?.name?.split(" ")[0] || "there"}`}
     actions={<>{!guest && <Link to="/drives?saved=1" className={outlineButton}><Bookmark weight="fill" className="h-4 w-4" />Saved</Link>}<Link to="/drives" className={primaryButton}><Briefcase weight="fill" className="h-4 w-4" />Browse drives</Link></>}>

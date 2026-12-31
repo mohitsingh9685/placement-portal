@@ -11,7 +11,7 @@ const label = value => typeof value === "string" ? value.trim() : "";
 const statusLabel = value => label(value).toLowerCase().replaceAll("_", " ");
 
 function targetKind(action) {
-  if (action.startsWith("DRIVE_") || action === "APPLICANTS_EXPORTED") return "drive";
+  if (action.startsWith("DRIVE_") || ["APPLICANTS_EXPORTED", "ATTENDANCE_MARKED"].includes(action)) return "drive";
   if (action.startsWith("COMPANY_")) return "company";
   if (action === "ADMIN_CREATED" || action === "ADMIN_UPDATED") return "admin";
   if (action === "ROSTER_UPDATED") return "student";
@@ -66,6 +66,10 @@ export function describeAdminActivity(log, context = {}) {
     case "EVENT_ADDED": return `Scheduled ${label(details.title)}`;
     case "EVENT_UPDATED": return `Updated ${label(details.title)}`;
     case "EVENT_DELETED": return `Cancelled ${label(details.title)}`;
+    case "ATTENDANCE_MARKED": return `Marked attendance${companySuffix} · ${details.marks === 1 ? "1 mark" : `${details.marks ?? 0} marks`}`;
+    case "STUDENTS_BLOCKED": return `Blocked ${details.count > 1 ? `${details.count} students` : student}`;
+    case "STUDENTS_UNBLOCKED": return `Unblocked ${details.count > 1 ? `${details.count} students` : student}`;
+    case "PARTICIPATION_RULES_UPDATED": return "Updated attendance rules";
     case "PLACEMENT_POLICY_UPDATED": return "Updated placement rules";
     default: return "Completed an administrative action";
   }

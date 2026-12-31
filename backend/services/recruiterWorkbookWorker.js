@@ -47,7 +47,7 @@ try {
   const buffer = Buffer.from(workerData); checkZip(buffer);
   const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(buffer);
   const sheets = workbook.worksheets.filter(sheet => sheet.actualRowCount > 0);
-  if (sheets.length !== 1) throw new Error("Use one non-empty worksheet for recruiter results");
+  if (sheets.length !== 1) throw new Error("Use one non-empty worksheet");
   const sheet = sheets[0];
   if (sheet.rowCount > 5001 || sheet.columnCount > 50) throw new Error("Use at most 5,000 rows and 50 columns");
   const rows = [];
