@@ -15,6 +15,8 @@ import { ArrowUpRight, Clock, Plus } from "./icons.js";
 import { focusRing, outlineButton, page, panel, primaryButton, secondaryButton } from "./styles.js";
 import { Skeleton } from "./ui/skeleton.jsx";
 import { cn } from "@/lib/utils";
+import useBatch from "../batch/useBatch.js";
+import { yearOf } from "../utils/batch.js";
 import useAcademicPrograms from "../hooks/useAcademicPrograms.js";
 import { newRole, emptyDrive, deadlineInputIssue, fromIndiaInput, editorFromGraph, drivePayload, splitDeadlineInput, joinDeadlineInput } from "../utils/driveEditor";
 import { formatCompensation } from "../utils/compensation.js";
@@ -25,7 +27,7 @@ import { queueDriveDocuments, retainPendingRoleDocuments, saveDriveWithDocuments
 const heading = "text-[14px] leading-5 text-muted-foreground";
 export default function DriveEditor({ id }) {
   const { programs, error: programsError, retry } = useAcademicPrograms();
-  const navigate = useNavigate(), location = useLocation(), main = useRef(null), actionRunning = useRef(false);
+  const { batch } = useBatch(), navigate = useNavigate(), location = useLocation(), main = useRef(null), actionRunning = useRef(false);
   const [graph, setGraph] = useState(null), [form, setForm] = useState(() => ({ ...emptyDrive(), roles: [] })), [loading, setLoading] = useState(Boolean(id));
   const [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
   const [selectedRole, setSelectedRole] = useState(() => Number.isInteger(location.state?.roleIndex) ? Math.max(0, location.state.roleIndex) : 0);
@@ -53,7 +55,8 @@ export default function DriveEditor({ id }) {
   const roleChange = values => change({ roles: form.roles.map((role, i) => i === activeRole ? { ...role, ...values } : role) });
   function openRole(index) { setSelectedRole(index); setRoleOpen(true); setRoleTab("details"); setIssue(null); setError(""); }
   function selectRole(index) { setSelectedRole(index); setIssue(null); setError(""); }
-  function addRole() { change({ roles: [...form.roles, newRole()] }); openRole(form.roles.length); }
+  // The first role starts with the batch on screen; later ones follow the first.
+  function addRole() { change({ roles: [...form.roles, newRole(form.roles.length ? form.roles[0].eligibility.years : yearOf(batch))] }); openRole(form.roles.length); }
   function removeRole() {
     const role = form.roles[activeRole];
     if (graph?.drive.status === "PUBLISHED" && activeCount === 1 && role.isActive !== false) { setError("Keep at least one active role, or close applications before removing it."); return; }

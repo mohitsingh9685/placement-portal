@@ -15,6 +15,7 @@ import useFitRows from "../hooks/useFitRows.js";
 import usePagedQuery from "../hooks/usePagedQuery.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import { hasPermission } from "../utils/permissions.js";
 import { branchLabel } from "../utils/academics.js";
 import { plural } from "../utils/overview.js";
@@ -26,10 +27,10 @@ export default function AdminDashboard() {
   return <CompanyList key={search} initialSearch={search} />;
 }
 function CompanyList({ initialSearch }) {
-  const { user } = useAuth(), [now] = useState(() => Date.now());
+  const { user } = useAuth(), { batch } = useBatch(), [now] = useState(() => Date.now());
   const [filters, setFilters] = useState({ ...defaultFilters, search: initialSearch.slice(0, 100) }), [page, setPage] = useState(1);
   const { programs, error: programsError, retry } = useAcademicPrograms();
-  const pageSize = useFitRows(62, 240, 12), query = useDebouncedValue(filters), list = usePagedQuery("/company", { ...query, page, limit: pageSize });
+  const pageSize = useFitRows(62, 240, 12), query = useDebouncedValue(filters), list = usePagedQuery("/company", { ...query, passingYear: batch, page, limit: pageSize });
   const loading = list.loading || query !== filters;
   const canView = hasPermission(user, "applications.view"), canManage = hasPermission(user, "companies.manage");
   function filter(key, value) { setFilters(old => ({ ...old, [key]: value, ...(key === "course" ? { branch: "" } : {}) })); setPage(1); }
@@ -61,7 +62,7 @@ function CompanyList({ initialSearch }) {
       <section aria-label="Company list" className="fill rounded-xl bg-card" aria-busy={loading}>
         {loading ? <div role="status" className="grid gap-1.5"><span className="sr-only">Loading companies…</span>{Array.from({ length: 6 }, (_, index) => <div key={index} className="flex items-center gap-4 px-4 py-2.5"><Skeleton className="h-9 w-9 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-32" /></div></div>)}</div>
           : companies.length > 0 ? <ul className="divide-y divide-border lg:flex lg:h-full lg:flex-col">{companies.map(company => <AdminDriveRow key={company._id} company={company} user={user} most={most} now={now} columns={columns} />)}</ul>
-            : !list.error && <div className="px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No companies match these filters" : "No companies yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try removing a filter or two." : canManage ? "Create a drive to add the first one." : "Companies appear here once a drive is published."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show all companies</button>}</div>}
+            : !list.error && <div className="px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No companies match these filters" : batch ? "No companies for this batch yet" : "No companies yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try removing a filter or two." : canManage ? "Create a drive to add the first one." : "Companies appear here once a drive is published."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show all companies</button>}</div>}
       </section>
       {!loading && (list.data?.pages || 1) > 1 && <Pagination data={list.data} page={page} onPage={next => { setPage(next); window.scrollTo({ top: 0 }); }} loading={loading} label="companies" />}
     </main>

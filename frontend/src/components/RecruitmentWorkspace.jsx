@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import API from "../api/axios.js";
+import { batchLabel } from "../utils/batch.js";
 import { hasPermission } from "../utils/permissions.js";
 import { formatPortalDate } from "../utils/studentExperience.js";
 import { plural } from "../utils/overview.js";
@@ -22,7 +23,7 @@ function PreviewList({ label, rows }) {
   if (!rows.length) return null;
   return <details className="border-t border-border pt-4"><summary className="disclosure cursor-pointer rounded text-[14px] leading-5">{label} ({rows.length})</summary><ul className="mt-3 max-h-72 divide-y divide-border overflow-auto text-[14px]">{rows.map(row => <li key={row.id} className="grid gap-x-6 py-2.5 leading-5 sm:grid-cols-3"><span className="break-words">{row.name}</span><span className="break-words text-muted-foreground">{row.email}</span><span className="text-muted-foreground">{row.rollNumber || "No roll number"}</span></li>)}</ul></details>;
 }
-export default function RecruitmentWorkspace({ company, role, user, selectedEmails = [], section = "results", onChooseRole, onUpdated }) {
+export default function RecruitmentWorkspace({ company, role, user, batch = "", selectedEmails = [], section = "results", onChooseRole, onUpdated }) {
   const stages = role?.stages?.length ? role.stages : company.drive?.stages || [];
   const sourceStages = stages.filter(stage => stage.kind !== "OFFER");
   const [source, setSource] = useState(sourceStages[0]?.key || "applied"), [mode, setMode] = useState("PARTIAL");
@@ -47,7 +48,7 @@ export default function RecruitmentWorkspace({ company, role, user, selectedEmai
   function changed() { setPreview(null); setConfirmed(false); setError(""); }
   async function download() {
     await run(async () => {
-      const { data } = await API.post(`/recruitment/companies/${company._id}/export`, { ...(role ? { roleId: role._id } : {}), ...(exportStage ? { stageKey: exportStage } : {}), format, columns: chosen }, { responseType: "blob", timeout: 60000 });
+      const { data } = await API.post(`/recruitment/companies/${company._id}/export`, { ...(role ? { roleId: role._id } : {}), ...(batch ? { passingYear: batch } : {}), ...(exportStage ? { stageKey: exportStage } : {}), format, columns: chosen }, { responseType: "blob", timeout: 60000 });
       const url = URL.createObjectURL(data), link = document.createElement("a"); link.href = url; link.download = `applicants-${role ? "role" : "drive"}.${format}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMessage("Applicant file downloaded.");
     });
@@ -87,6 +88,7 @@ export default function RecruitmentWorkspace({ company, role, user, selectedEmai
         </div>
         <div className={cn(panel, "flex flex-col gap-5")}>
           <h2 className={heading}>What it means</h2>
+          {batch && String(role.eligibility?.passingYears) !== batch && <p className="rounded-lg bg-warning/10 px-4 py-3 text-[14px] leading-5">Results cover this role’s applicants from every batch, not only {batchLabel(batch)}.</p>}
           <label className={label}>Source round<select className={inputClass} value={source} onChange={e => { setSource(e.target.value); changed(); }}>{sourceStages.map(stage => <option key={stage.key} value={stage.key}>{stage.name}{role.finalizedStages?.includes(stage.key) ? " · Finalized" : ""}</option>)}</select></label>
           <fieldset><legend className={label}>Result type</legend><div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">{modes.map(([key, name, hint]) => <label key={key} className={cn("cursor-pointer rounded-lg p-4 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card", mode === key ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-border")}><input type="radio" name="result-mode" value={key} checked={mode === key} onChange={() => { setMode(key); changed(); }} className="sr-only" /><span className="block text-[15px] leading-5">{name}</span><span className={cn("mt-1 block text-[13px] leading-5", mode === key ? "opacity-75" : "text-muted-foreground")}>{hint}</span></label>)}</div></fieldset>
           {mode === "FINAL" && <label className="flex items-start gap-3 text-[14px] leading-5"><input type="checkbox" checked={empty} onChange={e => { setEmpty(e.target.checked); changed(); }} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />Allow an empty shortlist, if the recruiter rejected everyone left in this round.</label>}
@@ -119,7 +121,7 @@ export default function RecruitmentWorkspace({ company, role, user, selectedEmai
           <div className="mt-3 flex flex-wrap gap-1.5">{Object.entries(columns).map(([key, name]) => { const on = chosen.includes(key); return <label key={key} className={cn("cursor-pointer select-none rounded-lg px-4 py-2.5 text-[14px] leading-5 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card", on ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-border")}><input type="checkbox" className="sr-only" checked={on} onChange={e => setChosen(e.target.checked ? [...chosen, key] : chosen.filter(k => k !== key))} />{name}</label>; })}</div>
         </div>
         <div className={cn(panel, "space-y-3")}>
-          <h2 className={heading}>{role ? role.title : "All roles in this drive"}</h2>
+          <h2 className={heading}>{role ? role.title : "All roles in this drive"}{batch && `, ${batchLabel(batch)}`}</h2>
           <label className={label}>File format<select className={inputClass} value={format} onChange={e => setFormat(e.target.value)}><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV</option></select></label>
           {role && <label className={label}>Round<select className={inputClass} value={exportStage} onChange={e => setExportStage(e.target.value)}><option value="">All applicants and statuses</option>{sourceStages.map(stage => <option key={stage.key} value={stage.key}>Pending in {stage.name}</option>)}</select></label>}
           <p className="text-[13px] leading-5 text-muted-foreground">Uses submitted details with approved corrections.</p>
@@ -135,11 +137,11 @@ export default function RecruitmentWorkspace({ company, role, user, selectedEmai
         <div className="grid items-start gap-x-8 gap-y-3 md:grid-cols-[minmax(0,1.6fr)_90px_90px_minmax(150px,auto)]">
           <div className="min-w-0"><h3 className="break-words text-[14px] leading-5">{batch.sourceName} to {batch.targetName}</h3><p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{batch.mode === "FINAL" ? "Final" : "Partial"} shortlist · {formatPortalDate(batch.publishedAt)}</p><p className="mt-3 max-w-[70ch] whitespace-pre-wrap break-words text-[14px] leading-6">{batch.reason}</p>{batch.undoReason && <p className="mt-2 text-[14px] leading-6 text-warning">Undone: {batch.undoReason}</p>}</div>
           <div className="max-md:flex max-md:gap-6 md:contents"><Stat value={batch.selectedCount} label="Advanced" tone="brand" /><Stat value={batch.rejectedCount} label="Rejected" tone="ink" /></div>
-          <div className="md:text-right">{batch.state === "PUBLISHED" ? <button type="button" disabled={busy} className={secondaryButton} onClick={() => { setUndoId(batch._id); setUndoReason(""); }}>Undo this batch</button> : <span className="text-[14px] text-muted-foreground">{batchStates[batch.state] || batch.state}</span>}</div>
+          <div className="md:text-right">{batch.state === "PUBLISHED" ? <button type="button" disabled={busy} className={secondaryButton} onClick={() => { setUndoId(batch._id); setUndoReason(""); }}>Undo this result</button> : <span className="text-[14px] text-muted-foreground">{batchStates[batch.state] || batch.state}</span>}</div>
         </div>
         {undoId === batch._id && <form className="mt-4 max-w-2xl space-y-4 border-t border-border pt-3" onSubmit={event => { event.preventDefault(); run(async () => { await API.post(`/recruitment/results/${batch._id}/undo`, { reason: undoReason }, { timeout: 60000 }); setUndoId(""); setPreview(null); await onUpdated(); await loadHistory(); setMessage("The batch was undone and students were notified."); }); }}><label className={label}>Reason for undo<textarea className={inputClass} required minLength={5} maxLength={1000} rows={2} value={undoReason} disabled={busy} onChange={e => setUndoReason(e.target.value)} /></label><p className="text-[13px] leading-5 text-muted-foreground">Affected students are notified.</p><div className="flex gap-1.5"><button className={primaryButton} disabled={busy}>Confirm undo</button><button type="button" className={secondaryButton} disabled={busy} onClick={() => setUndoId("")}>Cancel</button></div></form>}
       </li>)}</ul>
-      <p className="mt-4 px-1 text-[13px] leading-5 text-muted-foreground">Shows the latest 100 batches in this drive. A batch can be undone only until its students have newer activity.</p></>}
+      <p className="mt-4 px-1 text-[13px] leading-5 text-muted-foreground">Shows the latest 100 results in this drive. A result can be undone only until its students have newer activity.</p></>}
     </section>}
   </div>;
 }

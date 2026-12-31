@@ -1,9 +1,11 @@
 import { cgpaSchema } from "../validators/fieldValidators.js";
+import Application from "../models/Application.js";
 import Company from "../models/Company.js";
 import ResumeVersion from "../models/ResumeVersion.js";
 import ApiError from "../utils/ApiError.js";
 import { hasPermission } from "../config/permissions.js";
 import { normalizeBranch, normalizeCourse, academicKey } from "../config/academicPrograms.js";
+import { rolesForBatch, studentsInBatch } from "./batchService.js";
 import { supportsDiplomaEntry } from "./educationService.js";
 import { studentBlock } from "./participationService.js";
 import { getPlacementPolicy, placementRestriction } from "./offerService.js";
@@ -65,6 +67,9 @@ export async function pagedCompanies(user, rawQuery) {
   if (query.saved) filter["saved.0"] = { $exists: true };
   if (query.applied) filter["applied.0"] = { $exists: query.applied === "true" };
   if (query.eligibility) filter.eligible = query.eligibility === "true";
+  // A batch sees the drives that name its year, the ones its students applied to, and open drives for everyone.
+  const batch = student ? "" : query.passingYear, counts = batch === "" ? null : await Application.aggregate([{ $match: await studentsInBatch(batch) }, { $group: { _id: "$company", count: { $sum: 1 } } }]);
+  const batchMatch = counts && { $or: [{ _id: { $in: counts.map(row => row._id) } }, ...(batch === "none" ? [] : [{ "roles.eligibility.passingYears": batch }]), { "drive.status": { $ne: "CLOSED" }, $or: [{ "roles.0": { $exists: false } }, { roles: { $elemMatch: rolesForBatch(batch) } }] }] };
   const block = student ? await studentBlock(user._id) : null;
   const blockCheck = !block ? true : block.active ? false : { $gt: [{ $ifNull: ["$drive.publishedAt", "$drive.createdAt"] }, block.through] };
   const policy = student ? await getPlacementPolicy() : null;
@@ -75,6 +80,7 @@ export async function pagedCompanies(user, rawQuery) {
     { $lookup: { from: "drives", localField: "defaultDrive", foreignField: "_id", pipeline: [{ $project: { company: 1, title: 1, status: 1, registrationDeadline: 1, dreamOpportunity: 1, driveDate: 1, publishedAt: 1, createdAt: 1 } }], as: "drive" } }, { $unwind: "$drive" },
     { $match: { $expr: { $eq: ["$_id", "$drive.company"] }, ...(!publisher ? { "drive.status": { $ne: "DRAFT" } } : {}) } },
     { $lookup: { from: "jobroles", localField: "drive._id", foreignField: "drive", pipeline: [{ $match: roleFilter }, { $sort: { order: 1, _id: 1 } }, { $project: { title: 1, location: 1, jobType: 1, compensation: 1, eligibility: 1, isActive: 1, finalizedStages: 1, resumeRequired: 1 } }], as: "roles" } },
+    ...(batchMatch ? [{ $match: batchMatch }] : []),
     ...(conditions.length ? [{ $lookup: { from: "jobroles", localField: "drive._id", foreignField: "drive", pipeline: [{ $match: roleMatch }, { $limit: 1 }, { $project: { _id: 1 } }], as: "matchingRoles" } }] : []),
     ...(student ? [
       { $lookup: { from: "applications", localField: "drive._id", foreignField: "drive", pipeline: [{ $match: { student: user._id } }, { $limit: 1 }, { $project: { _id: 1 } }], as: "applied" } },
@@ -96,6 +102,6 @@ export async function pagedCompanies(user, rawQuery) {
     } },
   ];
   const [result] = await Company.aggregate(pipeline);
-  return { success: true, companies: result.items.map(({ drive, roles, applied, saved, eligible, ...company }) => ({ ...visibleGraph(company, drive, roles, user), applied: Boolean(applied?.length), saved: Boolean(saved?.length), ...(student ? { eligible } : {}) })),
+  return { success: true, companies: result.items.map(({ drive, roles, applied, saved, eligible, ...company }) => ({ ...visibleGraph(company, drive, roles, user), applied: Boolean(applied?.length), saved: Boolean(saved?.length), ...(student ? { eligible } : {}), ...(counts && reviewer ? { applicationCount: counts.find(row => String(row._id) === String(company._id))?.count || 0 } : {}) })),
     summary: result.summary[0] || { companies: 0, eligible: 0 }, ...pageMeta(result.total[0]?.count || 0, query) };
 }

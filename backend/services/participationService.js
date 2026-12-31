@@ -8,6 +8,7 @@ import Company from "../models/Company.js";
 import Drive from "../models/Drive.js";
 import JobRole from "../models/JobRole.js";
 import AuditLog from "../models/AuditLog.js";
+import { yearFilter } from "./batchService.js";
 import ApiError from "../utils/ApiError.js";
 import { eligibilityChecks } from "./applicationService.js";
 import { roundsFor } from "./publishingService.js";
@@ -152,7 +153,7 @@ export async function listStatus(query) {
   const blocked = [...states].filter(([, state]) => state.active).map(([id]) => new mongoose.Types.ObjectId(id));
   const shown = field => ({ $cond: [{ $in: [{ $ifNull: [`$${field}`, ""] }, [""]] }, `$approval.${field}`, `$${field}`] });
   const count = condition => ({ $size: { $filter: { input: "$records", as: "record", cond: condition } } });
-  const filter = { ...(query.branch ? { branch: { $regex: `^${escapeRegex(query.branch)}$`, $options: "i" } } : {}), ...(query.passingYear ? { passingYear: query.passingYear } : {}) };
+  const filter = { ...(query.branch ? { branch: { $regex: `^${escapeRegex(query.branch)}$`, $options: "i" } } : {}), ...yearFilter(query.passingYear) };
   const [result] = await Student.aggregate([
     { $match: { role: "student", ...filter } },
     { $project: { name: 1, email: 1, enrollmentNo: 1, course: 1, branch: 1, passingYear: 1 } },

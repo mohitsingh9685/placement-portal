@@ -7,6 +7,7 @@ import AuditLog from "../models/AuditLog.js";
 import ApiError from "../utils/ApiError.js";
 import { hasPermission } from "../config/permissions.js";
 import { escapeRegex, pageMeta } from "../validators/listValidator.js";
+import { studentsInBatch } from "./batchService.js";
 import { notify } from "./notificationService.js";
 
 export const MAX_ACTIVE_QUERIES = 10;
@@ -99,17 +100,17 @@ export async function followUp(student, id, { revision, message }) {
 }
 
 // Placement team
-export async function listQueries(admin, { page, limit, status, category, assignee, search }) {
-  const mine = { assignee: admin._id, status: { $in: active }, deletedAt: null };
-  const filter = { deletedAt: null, ...(status ? { status } : {}), ...(category ? { category } : {}),
+export async function listQueries(admin, { page, limit, status, category, assignee, search, passingYear }) {
+  const scope = { deletedAt: null, ...await studentsInBatch(passingYear) }, mine = { ...scope, assignee: admin._id, status: { $in: active } };
+  const filter = { ...scope, ...(status ? { status } : {}), ...(category ? { category } : {}),
     ...(assignee === "ME" ? { assignee: admin._id } : assignee === "NONE" ? { assignee: null } : assignee ? { assignee } : {}),
     ...(search ? { $or: ["subject", "studentName", "studentEmail"].map(field => ({ [field]: { $regex: escapeRegex(search), $options: "i" } })) } : {}) };
   const [items, total, counts, assignedToMe, unassigned] = await Promise.all([
     withCompany(StudentQuery.find(filter)).sort(status === "OPEN" ? { waitingSince: 1, _id: 1 } : { updatedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     StudentQuery.countDocuments(filter),
-    StudentQuery.aggregate([{ $match: { deletedAt: null } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+    StudentQuery.aggregate([{ $match: scope }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
     StudentQuery.countDocuments(mine),
-    StudentQuery.countDocuments({ assignee: null, status: "OPEN", deletedAt: null }),
+    StudentQuery.countDocuments({ ...scope, assignee: null, status: "OPEN" }),
   ]);
   return { queries: items.map(item => row(item, true)), counts: countBy(counts), assignedToMe, unassigned, ...pageMeta(total, { page, limit }) };
 }

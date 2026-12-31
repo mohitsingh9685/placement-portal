@@ -28,10 +28,10 @@ export function fromIndiaInput(value) {
   const { date, time } = splitDeadlineInput(value);
   return new Date(`${date}T${time.padStart(5, "0")}:00+05:30`).toISOString();
 }
-export function newRole() {
+export function newRole(years = "") {
   return { title: "", description: "", location: "", experience: "", positions: "", domain: "TECH", jobType: "Full-time", isActive: true, resumeRequired: true,
     compensation: { mode: "TEXT", description: "", amount: null, currency: "INR", kind: "UNSPECIFIED", period: "UNSPECIFIED" },
-    eligibility: { allCourses: false, programs: [], educationRequirement: "TWELFTH_OR_DIPLOMA", minCgpa: "", minTenthPercentage: "", minTwelfthPercentage: "", minDiplomaPercentage: "", maxActiveBacklogs: 0, maxTotalBacklogs: "", allowActiveBacklogs: false, branches: "", years: "" }, stages: [appliedStage()], lockedStageCount: 0 };
+    eligibility: { allCourses: false, programs: [], educationRequirement: "TWELFTH_OR_DIPLOMA", minCgpa: "", minTenthPercentage: "", minTwelfthPercentage: "", minDiplomaPercentage: "", maxActiveBacklogs: 0, maxTotalBacklogs: "", allowActiveBacklogs: false, branches: "", years }, stages: [appliedStage()], lockedStageCount: 0 };
 }
 export function emptyDrive() { return { dreamOpportunity: false, companyName: "", title: "", description: "", registrationDeadline: "", stages: [appliedStage()], roles: [newRole()] }; }
 function editableCompensation(compensation = {}) {

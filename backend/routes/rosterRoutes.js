@@ -8,7 +8,7 @@ const router = express.Router();
 router.use(protect, isAdmin);
 router.param("importId", validateObjectId); router.param("studentId", validateObjectId);
 router.get("/", requirePermission("students.view"), listRoster);
-router.post("/imports", requirePermission("students.manage"), validate(z.object({ csv: z.string().min(1).max(1024 * 1024) })), previewRoster);
+router.post("/imports", requirePermission("students.manage"), validate(z.object({ csv: z.string().min(1).max(1024 * 1024), passingYear: rosterFields.passingYear })), previewRoster);
 router.post("/imports/:importId/commit", requirePermission("students.manage"), commitRoster);
 router.patch("/:studentId", requirePermission("students.manage"), validate(z.object({
   revision: z.number().int().min(0), isActive: z.boolean().optional(),

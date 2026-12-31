@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paging } from "./listValidator.js";
+import { batch, paging } from "./listValidator.js";
 import { objectId } from "./authValidator.js";
 import { audienceSchema } from "../services/audienceService.js";
 import { queryCategories, queryStatuses } from "../models/StudentQuery.js";
@@ -19,9 +19,10 @@ export const followUpSchema = z.object({ revision, message: text("Message", 2, 3
 export const respondSchema = z.object({ revision, action: z.enum(["REPLY", "RESOLVE", "REJECT", "REOPEN", "NOTE"]), message: text("Message", 2, 3000) }).strict();
 export const assignSchema = z.object({ revision, assignee: objectId.nullable(), note: optional(1000) }).strict();
 export const myQueriesSchema = z.object({ ...paging, status: z.enum(["", "ACTIVE", "CLOSED"]).default("") }).strict();
-export const queryListSchema = z.object({ ...paging, search: optional(100), status: z.enum(["", ...queryStatuses]).default(""), category: z.enum(["", ...queryCategories]).default(""), assignee: z.union([z.enum(["", "ME", "NONE"]), objectId]).default("") }).strict();
+export const queryListSchema = z.object({ ...paging, search: optional(100), status: z.enum(["", ...queryStatuses]).default(""), category: z.enum(["", ...queryCategories]).default(""), assignee: z.union([z.enum(["", "ME", "NONE"]), objectId]).default(""), passingYear: batch }).strict();
 
 export const pageSchema = z.object(paging).strict();
+export const noticeListSchema = z.object({ ...paging, passingYear: batch }).strict();
 const noticeFields = { title: text("Title", 3, 140), body: text("Message", 3, 5000), link, pinned: z.boolean().default(false), audience: audienceSchema, expiresAt: date("Choose a valid end date").nullable().optional().transform(value => value || undefined) };
 export const noticeSchema = z.object(noticeFields).strict();
 export const editNoticeSchema = z.object({ ...noticeFields, revision }).strict();
@@ -33,6 +34,6 @@ const checkEvent = schema => schema.refine(value => !value.endsAt || value.endsA
 export const eventSchema = checkEvent(z.object(eventFields).strict());
 export const editEventSchema = checkEvent(z.object({ ...eventFields, revision }).strict());
 const DAY = 86400000;
-export const calendarSchema = z.object({ from: z.iso.datetime().optional(), to: z.iso.datetime().optional() }).strict().transform(({ from, to }) => {
-  const start = from ? new Date(from) : new Date(); return { from: start, to: to ? new Date(to) : new Date(start.getTime() + 30 * DAY) };
+export const calendarSchema = z.object({ from: z.iso.datetime().optional(), to: z.iso.datetime().optional(), passingYear: batch }).strict().transform(({ from, to, passingYear }) => {
+  const start = from ? new Date(from) : new Date(); return { from: start, to: to ? new Date(to) : new Date(start.getTime() + 30 * DAY), passingYear };
 }).refine(({ from, to }) => to > from && to - from <= 100 * DAY, "Choose a range of up to 100 days");

@@ -11,6 +11,7 @@ import PlacementPolicy from "../models/PlacementPolicy.js";
 import ApiError from "../utils/ApiError.js";
 import { loadPublishing, roundsFor } from "./publishingService.js";
 import { refreshMisses } from "./participationService.js";
+import { studentsInBatch } from "./batchService.js";
 import { effectiveDetails, exportApplicants } from "./recruiterFiles.js";
 
 const active = ["APPLIED", "SHORTLISTED", "INTERVIEW"];
@@ -183,7 +184,7 @@ export async function recruiterExport(companyId, input, actor) {
   const { company, drive, roles } = await loadPublishing(companyId);
   if (input.roleId && !roles.some(role => String(role._id) === input.roleId)) throw new ApiError(404, "Role not found for this company");
   if (input.stageKey && !input.roleId) throw new ApiError(400, "Choose a role before exporting a round");
-  const filter = { drive: drive._id, ...(input.roleId ? { role: input.roleId } : {}) };
+  const filter = { drive: drive._id, ...(input.roleId ? { role: input.roleId } : {}), ...await studentsInBatch(input.passingYear) };
   const apps = await Application.find(filter).sort({ appliedAt: 1, _id: 1 }).limit(5001).lean();
   if (apps.length > 5000) throw new ApiError(400, "Export at most 5,000 applicants at a time");
   const byRole = new Map(roles.map(role => [String(role._id), role]));
@@ -194,6 +195,6 @@ export async function recruiterExport(companyId, input, actor) {
     return { ...details, company: company.companyName, role: details.roleTitle || role?.title || "", round, status: appStatusLabel({ ...app, currentStageName: round }) };
   });
   const buffer = await exportApplicants(rows, input.columns, input.format);
-  await AuditLog.create({ actor, actorModel: "Admin", action: "APPLICANTS_EXPORTED", target: String(drive._id), details: { role: input.roleId, round: input.stageKey, columns: input.columns, rows: rows.length, format: input.format } });
+  await AuditLog.create({ actor, actorModel: "Admin", action: "APPLICANTS_EXPORTED", target: String(drive._id), details: { role: input.roleId, batch: input.passingYear || undefined, round: input.stageKey, columns: input.columns, rows: rows.length, format: input.format } });
   return { buffer, count: rows.length, filename: "applicants-" + String(drive._id).slice(-8) + "." + input.format };
 }

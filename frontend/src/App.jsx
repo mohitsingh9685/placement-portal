@@ -26,6 +26,7 @@ import Notifications from "./pages/Notifications.jsx";
 import NotificationProvider from "./notifications/NotificationProvider.jsx";
 import AuthProvider from "./auth/AuthProvider.jsx";
 import RequireSession from "./auth/RequireSession.jsx";
+import ByBatch from "./batch/ByBatch.jsx";
 
 export default function App() {
   return <BrowserRouter><AuthProvider><NotificationProvider><Routes>
@@ -48,28 +49,28 @@ export default function App() {
       <Route path="/complete-profile" element={<CompleteProfile />} />
     </Route>
     <Route element={<RequireSession role="admin" />}>
-      <Route path="/admin" element={<AdminOverview />} />
-      <Route path="/admin/companies" element={<AdminDashboard />} />
-      <Route path="/admin/calendar" element={<PlacementCalendar />} />
+      <Route path="/admin" element={<ByBatch><AdminOverview /></ByBatch>} />
+      <Route path="/admin/companies" element={<ByBatch><AdminDashboard /></ByBatch>} />
+      <Route path="/admin/calendar" element={<ByBatch><PlacementCalendar /></ByBatch>} />
       <Route path="/admin-profile" element={<AdminProfile />} />
     </Route>
-    <Route element={<RequireSession role="admin" permission="reports.view" />}><Route path="/admin/reports" element={<PlacementReports />} /></Route>
-    <Route element={<RequireSession role="admin" permission="queries.manage" />}><Route path="/admin/queries" element={<AdminQueries />} /></Route>
-    <Route element={<RequireSession role="admin" permission="attendance.manage" />}><Route path="/admin/status" element={<AdminStatus />} /></Route>
-    <Route element={<RequireSession role="admin" permission="updates.manage" />}><Route path="/admin/placed" element={<PlacedStudents />} /></Route>
+    <Route element={<RequireSession role="admin" permission="reports.view" />}><Route path="/admin/reports" element={<ByBatch><PlacementReports /></ByBatch>} /></Route>
+    <Route element={<RequireSession role="admin" permission="queries.manage" />}><Route path="/admin/queries" element={<ByBatch><AdminQueries /></ByBatch>} /></Route>
+    <Route element={<RequireSession role="admin" permission="attendance.manage" />}><Route path="/admin/status" element={<ByBatch><AdminStatus /></ByBatch>} /></Route>
+    <Route element={<RequireSession role="admin" permission="updates.manage" />}><Route path="/admin/placed" element={<ByBatch><PlacedStudents /></ByBatch>} /></Route>
     <Route element={<RequireSession role="super_admin" />}>
       <Route path="/admin/accounts" element={<AdminAccounts />} />
     </Route>
     <Route element={<RequireSession role="admin" permission="students.view" />}>
-      <Route path="/admin/students" element={<AdminStudents />} />
+      <Route path="/admin/students" element={<ByBatch><AdminStudents /></ByBatch>} />
     </Route>
     <Route element={<RequireSession role="admin" permission="companies.manage" />}>
       <Route path="/create-company" element={<CreateCompany />} />
       <Route path="/admin/edit-company/:id" element={<EditCompany />} />
     </Route>
     <Route element={<RequireSession role="admin" permission="applications.view" />}>
-      <Route path="/admin/company/:id/roles" element={<AdminCompanyRoles />} />
-      <Route path="/admin/company/:id/applications" element={<AdminViewApplications />} />
+      <Route path="/admin/company/:id/roles" element={<ByBatch><AdminCompanyRoles /></ByBatch>} />
+      <Route path="/admin/company/:id/applications" element={<ByBatch><AdminViewApplications /></ByBatch>} />
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes></NotificationProvider></AuthProvider></BrowserRouter>;

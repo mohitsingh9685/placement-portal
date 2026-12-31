@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import usePagedQuery from "../hooks/usePagedQuery.js";
 import ChartCard, { NumberCard } from "../components/overview/ChartCard.jsx";
 import { AreaChart, BarChart, Donut, Legend } from "../components/overview/Graphs.jsx";
@@ -21,18 +22,18 @@ const number = value => value == null ? "–" : value.toLocaleString("en-IN");
 const monthName = (key, style = "short") => formatDay(`${key}-01`, { month: style });
 
 export default function AdminOverview() {
-  const { user } = useAuth(), [now] = useState(() => Date.now()), [cohort, setCohort] = useState({ course: "", branch: "", passingYear: "" });
+  const { user } = useAuth(), [now] = useState(() => Date.now()), { batch } = useBatch(), [filters, setFilters] = useState({ course: "", branch: "" }), cohort = { ...filters, passingYear: batch };
   const can = permission => hasPermission(user, permission);
   const canReport = can("reports.view"), canApplicants = can("applications.view"), canPublish = can("companies.manage"), canStudents = can("students.manage"), canQueries = can("queries.manage");
   const report = usePagedQuery(canReport ? "/reports/overview" : null, cohort), branches = usePagedQuery(canReport ? "/reports/groups" : null, { ...cohort, group: "branch", limit: 50 });
   const trend = usePagedQuery(canReport ? "/reports/activity" : null, cohort), options = usePagedQuery(canReport ? "/reports/options" : null);
-  const applicants = usePagedQuery(canApplicants ? "/application/admin/all" : null, { limit: 1 }), companies = usePagedQuery("/company", { sort: "latest", limit: 50 });
-  const queries = usePagedQuery(canQueries ? "/admin/queries" : null, { status: "OPEN", limit: 1 }, 60000);
+  const applicants = usePagedQuery(canApplicants ? "/application/admin/all" : null, { limit: 1, passingYear: batch }), companies = usePagedQuery("/company", { sort: "latest", limit: 50, passingYear: batch });
+  const queries = usePagedQuery(canQueries ? "/admin/queries" : null, { status: "OPEN", limit: 1, passingYear: batch }, 60000);
 
-  const list = companies.data?.companies || [], open = list.filter(company => isDriveOpen(company, now)), filtered = Object.values(cohort).some(Boolean);
-  const change = key => value => setCohort(current => ({ ...current, [key]: value }));
-  const select = (key, label, all, values, show = value => value) => <FilterSelect label={label} value={cohort[key] ? String(cohort[key]) : ""} options={[["", all], ...values.map(value => [String(value), show(value)])]} onChange={change(key)} className="h-9 max-sm:flex-1" />;
-  // Tasks describe the whole college, so a filtered report is left out of them.
+  const list = companies.data?.companies || [], open = list.filter(company => isDriveOpen(company, now)), filtered = Boolean(filters.course || filters.branch);
+  const change = key => value => setFilters(current => ({ ...current, [key]: value }));
+  const select = (key, label, all, values, show = value => value) => <FilterSelect label={label} value={filters[key]} options={[["", all], ...values.map(value => [String(value), show(value)])]} onChange={change(key)} className="h-9 max-sm:flex-1" />;
+  // Tasks describe the whole batch, so a report for one course or branch is left out of them.
   const tasks = adminTasks({ report: filtered ? null : report.data, requestCount: canApplicants ? applicants.data?.requestCount ?? 0 : null, queries: queries.data, companies: list, now });
 
   const months = trend.data?.months || [], branchRows = Object.values((branches.data?.groups || []).reduce((all, { _id, students, placed }) => {
@@ -48,7 +49,7 @@ export default function AdminOverview() {
   const stages = canApplicants && <ChartCard icon={Stack} tone="violet" title="Applications by stage" query={applicants}>{applicants.data && <Donut value={number(applicants.data.totalApplications)} caption="total" parts={STAGES.map(([label, statuses, tone]) => ({ label, tone, value: sumCounts(applicants.data.counts, statuses) }))} />}</ChartCard>;
 
   return <OverviewLayout title={`${greeting(now)}, ${user?.name?.split(" ")[0] || "admin"}`} actions={<>
-    {canReport && options.data && <>{select("course", "Course", "All courses", options.data.courses)}{select("branch", "Branch", "All branches", options.data.branches, branchLabel)}{select("passingYear", "Graduating year", "All years", options.data.years)}</>}
+    {canReport && options.data && <>{select("course", "Course", "All courses", options.data.courses)}{select("branch", "Branch", "All branches", options.data.branches, branchLabel)}</>}
     {canStudents && <Link to="/admin/students?add=1" className={outlineButton}><Users weight="fill" className="h-4 w-4" />Add students</Link>}{canPublish && <Link to="/create-company" className={primaryButton}><Plus weight="bold" className="h-4 w-4" />Create drive</Link>}</>}>
     <NumberRow>
       {canReport && <NumberCard icon={Users} tone="violet" value={number(report.data?.students)} label="Students" to="/admin/reports" />}

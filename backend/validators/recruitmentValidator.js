@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { batch } from "./listValidator.js";
 import { objectId } from "./authValidator.js";
 export const exportColumns = ["name", "email", "enrollmentNo", "course", "branch", "passingYear", "cgpa", "tenthPercentage", "twelfthPercentage", "diplomaPercentage", "activeBacklogs", "totalBacklogs", "contactNo", "company", "role", "round", "status"];
-export const exportSchema = z.object({ roleId: objectId.optional(), stageKey: z.string().max(80).optional(), format: z.enum(["xlsx", "csv"]).default("xlsx"), columns: z.array(z.enum(exportColumns)).min(1).max(exportColumns.length).refine(v => new Set(v).size === v.length, "Choose each column once") }).strict();
+export const exportSchema = z.object({ roleId: objectId.optional(), passingYear: batch, stageKey: z.string().max(80).optional(), format: z.enum(["xlsx", "csv"]).default("xlsx"), columns: z.array(z.enum(exportColumns)).min(1).max(exportColumns.length).refine(v => new Set(v).size === v.length, "Choose each column once") }).strict();
 export const resultSchema = z.object({
   roleId: objectId, sourceKey: z.string().regex(/^[\w-]{1,80}$/), mode: z.enum(["PARTIAL", "FINAL"]),
   text: z.string().max(250000).default(""), confirmEmptyShortlist: z.boolean().default(false),

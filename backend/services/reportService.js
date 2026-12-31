@@ -2,6 +2,7 @@ import Student from "../models/Student.js";
 import Application from "../models/Application.js";
 import Company from "../models/Company.js";
 import { reportSchema, escapeRegex, pageMeta } from "../validators/listValidator.js";
+import { studentsInBatch, yearFilter } from "./batchService.js";
 import { validBranch } from "../config/academicPrograms.js";
 
 export const offerStates = ["ISSUED", "ACCEPTED", "JOINED", "DECLINED", "REVOKED"];
@@ -11,10 +12,9 @@ const placed = { $eq: ["$placementStatus", "PLACED"] };
 const offer = { $in: ["$offer.status", offerStates] };
 const active = { $in: ["$offer.status", activeOffers] };
 function studentFilter(query) {
-  const filter = { role: "student" };
+  const filter = { role: "student", ...yearFilter(query.passingYear) };
   if (query.course) filter.course = query.course;
   if (query.branch) filter.branch = query.branch;
-  if (query.passingYear) filter.passingYear = query.passingYear;
   return filter;
 }
 function cohortApplications(query) {
@@ -66,7 +66,10 @@ export async function reportGroups(rawQuery) {
   let pipeline, model;
   if (query.group === "company") {
     model = Company;
+    // One batch lists only the companies its students applied to.
+    const applied = await studentsInBatch(query.passingYear);
     pipeline = [
+      ...(applied.student ? [{ $match: { _id: { $in: await Application.distinct("company", applied) } } }] : []),
       ...(query.search ? [{ $match: { companyName: { $regex: escapeRegex(query.search), $options: "i" } } }] : []),
       { $lookup: { from: "applications", localField: "_id", foreignField: "company", pipeline: [...cohortApplications(query),
         { $group: { _id: "$student", applications: { $sum: 1 }, recordedOffers: sumIf(offer), activeOffers: sumIf(active), placed: { $max: { $cond: [{ $eq: ["$status", "PLACED"] }, 1, 0] } } } },

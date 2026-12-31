@@ -1,4 +1,5 @@
 import { useState } from "react";
+import useBatch from "../batch/useBatch.js";
 import FilterSelect from "../components/FilterSelect.jsx";
 import Navbar from "../components/Navbar.jsx";
 import PageHeader from "../components/PageHeader.jsx";
@@ -97,7 +98,7 @@ function ReportContent({ cohort, overview }) {
     <section aria-labelledby="placement-summaries-heading" className={panel}>
       <header className="flex flex-wrap items-center justify-between gap-2 pb-2.5"><h2 id="placement-summaries-heading" className="text-[15px] font-normal leading-5">Placement by {group}</h2>
         <div className="flex flex-wrap items-center gap-1.5 max-sm:w-full">{company && <input type="search" aria-label="Search companies" placeholder="Search companies" className={cn(searchBox, "max-sm:w-full sm:w-44")} maxLength={100} value={companySearch} onChange={event => { setCompanySearch(event.target.value); setGroupPage(1); }} />}
-          <Segmented label="Summary grouping" className="[&>button:not([aria-pressed=true])]:hover:bg-muted max-sm:w-full" value={group} onChange={value => { setGroup(value); setGroupPage(1); }} options={[["branch", "Branch"], ["year", "Year"], ["company", "Company"]]} /></div>
+          <Segmented label="Summary grouping" className="[&>button:not([aria-pressed=true])]:hover:bg-muted max-sm:w-full" value={group} onChange={value => { setGroup(value); setGroupPage(1); }} options={[["branch", "Branch"], ...(cohort.passingYear ? [] : [["year", "Year"]]), ["company", "Company"]]} /></div>
       </header>
       <Failure query={groups} />
       <div aria-busy={groupLoading}>{groupLoading ? <Waiting name="placement summaries" rows={5} /> : rows.length > 0 ? <>
@@ -126,18 +127,18 @@ function ReportContent({ cohort, overview }) {
   </>;
 }
 
-const everyone = { course: "", branch: "", passingYear: "" };
+const everyone = { course: "", branch: "" };
 export default function PlacementReports() {
-  const [cohort, setCohort] = useState(everyone), [version, setVersion] = useState(0);
+  const { batch } = useBatch(), [filters, setFilters] = useState(everyone), cohort = { ...filters, passingYear: batch }, [version, setVersion] = useState(0);
   const options = usePagedQuery("/reports/options"), overview = usePagedQuery("/reports/overview", cohort);
-  const changed = Object.values(cohort).some(Boolean), report = overview.data;
-  const choose = (key, name, values, all, show = value => value) => <FilterSelect key={key} label={name} value={cohort[key] ? String(cohort[key]) : ""} options={[["", all], ...(options.data?.[values] || []).map(value => [String(value), show(value)])]} onChange={value => setCohort(old => ({ ...old, [key]: value }))} className="max-sm:w-full" />;
+  const changed = Object.values(filters).some(Boolean), report = overview.data;
+  const choose = (key, name, values, all, show = value => value) => <FilterSelect key={key} label={name} value={filters[key]} options={[["", all], ...(options.data?.[values] || []).map(value => [String(value), show(value)])]} onChange={value => setFilters(old => ({ ...old, [key]: value }))} className="max-sm:w-full" />;
   return <div className="app-shell"><Navbar />
     <main className={pageLayout}>
       <PageHeader title="Reports" kicker={report ? `Registered students only. Updated ${formatPortalDate(report.asOf)}` : ""}>
         <section aria-label="Report filters" className="flex flex-wrap gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
-          {choose("course", "Course", "courses", "All courses")}{choose("branch", "Branch", "branches", "All branches", branchLabel)}{choose("passingYear", "Graduating year", "years", "All years", value => `Class of ${value}`)}
-          {changed && <button type="button" onClick={() => setCohort(everyone)} aria-label="Reset report filters" className={secondaryButton}>Reset</button>}
+          {choose("course", "Course", "courses", "All courses")}{choose("branch", "Branch", "branches", "All branches", branchLabel)}
+          {changed && <button type="button" onClick={() => setFilters(everyone)} aria-label="Reset report filters" className={secondaryButton}>Reset</button>}
           <button type="button" className={outlineButton} onClick={() => { overview.refresh(); setVersion(value => value + 1); }}>Refresh</button>
         </section>
       </PageHeader>

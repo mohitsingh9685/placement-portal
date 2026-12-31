@@ -1,6 +1,6 @@
 # API reference
 
-The Express API exposes 106 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
+The Express API exposes 107 method/path pairs. Paths below are relative to the backend origin. The mounted routes in [app.js](../backend/app.js), [route modules](../backend/routes), and [validators](../backend/validators) are the source of truth.
 
 For business rules, read [Workflows](WORKFLOWS.md). See [Getting started](GETTING_STARTED.md) for running the API and [Security](SECURITY.md) for deployment controls.
 
@@ -50,6 +50,7 @@ Pages start at 1 and are capped at 10,000. Paginated responses include `total`, 
 
 - Company `cgpa`: empty, `6-7`, `7-8`, `8+`; `status`: empty, `DRAFT`, `PUBLISHED`, `CLOSED`; `sort`: `latest`, `a-z`, `deadline`. `saved` accepts empty or `true`; `applied` and `eligibility` also accept `false`. Nonempty personal filters require a student session. Visibility restrictions still apply when filtering by status.
 - Application `status`: `ALL`, `APPLIED`, `SHORTLISTED`, `INTERVIEW`, `SELECTED`, `OFFERED`, `PLACED`, `REJECTED`, `WITHDRAWN`; `sort`: `latest`, `oldest`, `high`, `low`, `name`; `requests`: empty, `ANY`, `PENDING`, `APPROVED`, `REJECTED`. `stage` is a round key. Staff role filters must belong to the selected company.
+- `passingYear` is the batch: a graduating year, `none` for students without one, or empty for everyone. The admin lists for companies, applications, students, status, attendance, reports, queries, calendar, notices and placed students accept it, and so do both exports. `GET /api/admin/batches` (any admin) lists the batches with their student counts. See [Batches](WORKFLOWS.md#batches).
 - Reports share `course`, `branch`, and `passingYear` cohort filters. `/students` additionally uses `search` and `placement` (empty, `PLACED`, `NOT_PLACED`). `/groups` uses `group=branch|year|company`; `search` applies to company groups only. `/overview` ignores list-only filters. `/options` returns options from all registered profiles.
 - Roster `active=true|false` filters access; branch/year filters use submitted student profiles. Notifications use `read=ALL|UNREAD|READ` and `kind=ALL|DRIVE_PUBLISHED|APPLICATION|RESULT|REQUEST|DEADLINE`.
 
@@ -106,7 +107,7 @@ Prefix: `/api/admin/roster`. Source: [rosterRoutes.js](../backend/routes/rosterR
 | POST | `/imports/:importId/commit` | `students.manage` | No body; commits this admin's preview; `{ success, inserted, alreadyCommitted? }` |
 | PATCH | `/:studentId` | `students.manage` | `{ revision, isActive?, name?, enrollmentNo?, branch?, passingYear? }`; `{ success, entry }` |
 
-Roster import is JSON text, not multipart. Accepts one email per line or CSV columns `email,name,enrollmentNo,branch,passingYear`; role/access columns are forbidden. Limit: 5,000 data rows and 1 MiB of text. Previews expire after 30 minutes.
+Roster import is JSON text, not multipart. An optional `passingYear` beside `csv` is given to rows that have no year of their own. Accepts one email per line or CSV columns `email,name,enrollmentNo,branch,passingYear`; role/access columns are forbidden. Limit: 5,000 data rows and 1 MiB of text. Previews expire after 30 minutes.
 
 ### Companies, drives and documents — 14
 

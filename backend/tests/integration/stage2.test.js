@@ -137,8 +137,9 @@ test("1,000-row import is repeatable and paginated without re-enabling existing 
   assert.equal(await ApprovedStudent.countDocuments(), 1001); assert.equal((await ApprovedStudent.findOne({ email: fixture.student.email })).isActive, false);
   const page = await request("/api/admin/roster?active=true&limit=30&page=2", { cookie });
   assert.equal(page.body.entries.length, 30); assert.equal(page.body.total, 1000); assert.equal(page.body.pages, 34);
-  // Imported academics are not a submitted profile; these students have not signed in.
-  assert.equal((await request("/api/admin/roster?passingYear=2028", { cookie })).body.total, 0);
+  // They belong to the batch they were imported into even before they sign in; a branch still comes only from a profile.
+  assert.equal((await request("/api/admin/roster?passingYear=2028", { cookie })).body.total, 1000);
+  assert.equal((await request("/api/admin/roster?passingYear=2028&branch=CSE", { cookie })).body.total, 0);
 });
 test("student filters find submitted branch/year when the approved list contains only emails", async () => {
   await migrated(); const cookie = await cookieFor("admin");

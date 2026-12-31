@@ -22,6 +22,7 @@ import { Pencil, Trash } from "../components/icons.js";
 import { focusRing, outlineButton, page as pageLayout, panel, primaryButton, secondaryButton } from "../components/styles.js";
 import { Skeleton } from "../components/ui/skeleton.jsx";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "../utils/permissions.js";
 import { IN_PROGRESS, plural } from "../utils/overview.js";
@@ -35,14 +36,14 @@ export default function AdminViewApplications() {
 }
 
 function ApplicationView({ id, roleId }) {
-  const { user } = useAuth(), navigate = useNavigate(), [now] = useState(() => Date.now());
+  const { user } = useAuth(), { batch } = useBatch(), navigate = useNavigate(), [now] = useState(() => Date.now());
   const [params, setParams] = useSearchParams();
   const canCompanies = hasPermission(user, "companies.manage"), canResumes = hasPermission(user, "resumes.view"), canRounds = hasPermission(user, "rounds.manage"), canExport = hasPermission(user, "applications.export"), canAttendance = hasPermission(user, "attendance.manage");
   const [search, setSearch] = useState(""), [sort, setSort] = useState("latest"), [stage, setStage] = useState(""), [status, setStatus] = useState("ALL"), [selection, setSelection] = useState({}), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [page, setPage] = useState(1), [requestPage, setRequestPage] = useState(1), [requestStatus, setRequestStatus] = useState("PENDING");
   const [inspection, setInspection] = useState(null), [notice, setNotice] = useState(""), [savedCompany, setSavedCompany] = useState(null);
   const term = useDebouncedValue(search), path = `/application/admin/company/${id}`;
-  const roleQuery = roleId ? { roleId } : {};
+  const roleQuery = { passingYear: batch, ...(roleId ? { roleId } : {}) };
   const pageSize = useFitRows(49, 340), list = usePagedQuery(path, { ...roleQuery, page, limit: pageSize, search: term, sort, stage, status });
   const requests = usePagedQuery(path, { ...roleQuery, page: requestPage, limit: 5, requests: requestStatus });
   const companyQuery = usePagedQuery(`/company/${id}`), company = companyQuery.data || savedCompany;
@@ -100,7 +101,7 @@ function ApplicationView({ id, roleId }) {
           </div>
           {list.error && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 px-4 py-2.5 text-[14px] text-destructive">{list.error} <button type="button" onClick={list.refresh} className="underline">Retry</button></p>}
           <div aria-busy={listLoading} className="fill rounded-xl bg-card">{listLoading ? <Rows label="Loading applicants…" /> : apps.length > 0 ? <ul className="divide-y divide-border">{apps.map(app => <ApplicantRow key={app._id} application={app} showRole={!role} selectable={canSelect} selected={selected.includes(app._id)} onSelect={on => setSelected(on ? [...selected, app._id] : selected.filter(value => value !== app._id))} onOpen={() => setInspection(app)} />)}</ul>
-            : !list.error && <div className={cn(panel, "py-12 text-center")}><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No applicants match" : "No applications yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try another status or search." : "Students who apply appear here."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show everyone</button>}</div>}</div>
+            : !list.error && <div className={cn(panel, "py-12 text-center")}><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No applicants match" : batch ? "No applicants from this batch" : "No applications yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try another status or search." : "Students who apply appear here."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show everyone</button>}</div>}</div>
           {!listLoading && (list.data?.pages || 1) > 1 && <Pagination data={list.data} page={page} onPage={setPage} loading={Boolean(list.error)} label="applications" />}
           {selected.length > 0 && <SaveBar message={`${plural(selected.length, "applicant")} selected`}><button type="button" className={secondaryButton} onClick={() => setSelected([])}>Clear</button><button type="button" className={primaryButton} onClick={() => { setSection("results"); window.scrollTo({ top: 0 }); }}>Add to results</button></SaveBar>}
         </section>
@@ -112,9 +113,9 @@ function ApplicationView({ id, roleId }) {
           {(requests.data?.pages || 1) > 1 && <Pagination data={requests.data} page={requestPage} onPage={setRequestPage} loading={requests.loading} label="applications with requests" />}
         </section>
 
-        {section === "attendance" && <section id="recruitment-attendance" aria-label="Attendance" className="fill-stack"><AttendanceSheet company={company} roleId={roleId} /></section>}
+        {section === "attendance" && <section id="recruitment-attendance" aria-label="Attendance" className="fill-stack"><AttendanceSheet company={company} roleId={roleId} batch={batch} /></section>}
 
-        <div className="fill" hidden={!["results", "history", "export"].includes(section)}><RecruitmentWorkspace company={company} role={role} user={user} section={section} selectedEmails={apps.filter(app => selected.includes(app._id)).map(app => details(app).email)} onChooseRole={chooseRole} onUpdated={reload} /></div>
+        <div className="fill" hidden={!["results", "history", "export"].includes(section)}><RecruitmentWorkspace batch={batch} company={company} role={role} user={user} section={section} selectedEmails={apps.filter(app => selected.includes(app._id)).map(app => details(app).email)} onChooseRole={chooseRole} onUpdated={reload} /></div>
       </>}
     </main>
     {inspection && <AdminApplicantDialog application={inspection} user={user} onClose={() => setInspection(null)} onUpdated={outcome => { setNotice(`${outcome} for ${details(inspection).name || details(inspection).email}.`); setInspection(null); reload(); }} />}

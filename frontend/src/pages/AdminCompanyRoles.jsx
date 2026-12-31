@@ -11,6 +11,7 @@ import { ArrowUpRight, Pencil } from "../components/icons.js";
 import { outlineButton, page, panel, primaryButton } from "../components/styles.js";
 import { Skeleton } from "../components/ui/skeleton.jsx";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import usePagedQuery from "../hooks/usePagedQuery.js";
 import { hasPermission } from "../utils/permissions.js";
 import { academicDescription } from "../utils/academics.js";
@@ -45,12 +46,12 @@ function RolePanel({ role, companyId, stages, expanded }) {
 }
 
 function CompanyRoles({ id }) {
-  const { user } = useAuth(), [now] = useState(() => Date.now());
+  const { user } = useAuth(), { batch } = useBatch(), [now] = useState(() => Date.now());
   const [company, setCompany] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const applications = usePagedQuery(`/application/admin/company/${id}`, { limit: 1 });
+  const applications = usePagedQuery(`/application/admin/company/${id}`, { limit: 1, passingYear: batch });
 
   useEffect(() => {
     const controller = new AbortController();

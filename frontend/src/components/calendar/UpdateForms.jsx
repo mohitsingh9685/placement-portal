@@ -1,5 +1,6 @@
 import { useState } from "react";
 import API from "../../api/axios.js";
+import useBatch from "../../batch/useBatch.js";
 import AudienceFields from "./AudienceFields.jsx";
 import CheckRow from "../CheckRow.jsx";
 import ChoiceChips from "../ChoiceChips.jsx";
@@ -8,10 +9,13 @@ import usePagedQuery from "../../hooks/usePagedQuery.js";
 import { field, primaryButton, secondaryButton } from "../styles.js";
 import { cn } from "@/lib/utils";
 import { fromIndiaInput, toIndiaInput } from "../../utils/driveEditor.js";
+import { yearOf } from "../../utils/batch.js";
 import { eventTypes, everyone } from "../../utils/support.js";
 
 const label = "block min-w-0 text-[13px] leading-5", input = cn(field, "mt-1.5");
 const audienceOf = record => ({ courses: record?.audience?.courses || [], branches: record?.audience?.branches || [], years: record?.audience?.years || [] });
+// Something new starts out for the batch on screen; the admin can still change it.
+const startFor = batch => ({ ...everyone, years: yearOf(batch) ? [Number(batch)] : [] });
 const at = value => value ? fromIndiaInput(value) : null;
 
 function Drawer({ id, title, kicker, save, body, onClose, onSaved, submit, children }) {
@@ -30,7 +34,7 @@ function Drawer({ id, title, kicker, save, body, onClose, onSaved, submit, child
 }
 
 export function EventForm({ event, day, onClose, onSaved }) {
-  const [form, setForm] = useState(() => ({ title: event?.title || "", type: event?.type || "TEST", startsAt: event ? toIndiaInput(event.startsAt) : `${day}T10:00`, endsAt: toIndiaInput(event?.endsAt), venue: event?.venue || "", link: event?.link || "", details: event?.details || "", company: event?.company?._id || "", applicantsOnly: Boolean(event?.applicantsOnly), audience: event ? audienceOf(event) : everyone }));
+  const { batch } = useBatch(), [form, setForm] = useState(() => ({ title: event?.title || "", type: event?.type || "TEST", startsAt: event ? toIndiaInput(event.startsAt) : `${day}T10:00`, endsAt: toIndiaInput(event?.endsAt), venue: event?.venue || "", link: event?.link || "", details: event?.details || "", company: event?.company?._id || "", applicantsOnly: Boolean(event?.applicantsOnly), audience: event ? audienceOf(event) : startFor(batch) }));
   const companies = usePagedQuery("/company", { sort: "a-z", limit: 50 }), options = companies.data?.companies || [];
   const set = key => change => setForm(old => ({ ...old, [key]: change?.target ? change.target.value : change }));
   const limited = Boolean(form.company && form.applicantsOnly);
@@ -49,7 +53,7 @@ export function EventForm({ event, day, onClose, onSaved }) {
 }
 
 export function NoticeForm({ notice, onClose, onSaved }) {
-  const [form, setForm] = useState(() => ({ title: notice?.title || "", body: notice?.body || "", link: notice?.link || "", pinned: Boolean(notice?.pinned), expiresAt: toIndiaInput(notice?.expiresAt), audience: audienceOf(notice) }));
+  const { batch } = useBatch(), [form, setForm] = useState(() => ({ title: notice?.title || "", body: notice?.body || "", link: notice?.link || "", pinned: Boolean(notice?.pinned), expiresAt: toIndiaInput(notice?.expiresAt), audience: notice ? audienceOf(notice) : startFor(batch) }));
   const set = key => change => setForm(old => ({ ...old, [key]: change?.target ? change.target.value : change }));
   return <Drawer id="notice-form" kicker={notice ? "Edit notice" : "New notice"} title={form.title || "Untitled notice"} submit={notice ? "Save changes" : "Post notice"} onClose={onClose} onSaved={onSaved}
     body={() => ({ ...form, expiresAt: at(form.expiresAt), ...(notice ? { revision: notice.revision } : {}) })} save={data => notice ? API.put(`/admin/notices/${notice._id}`, data) : API.post("/admin/notices", data)}>

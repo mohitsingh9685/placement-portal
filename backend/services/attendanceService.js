@@ -5,6 +5,7 @@ import Drive from "../models/Drive.js";
 import Notification from "../models/Notification.js";
 import AuditLog from "../models/AuditLog.js";
 import ApiError from "../utils/ApiError.js";
+import { studentsInBatch } from "./batchService.js";
 import { loadPublishing, roundsFor } from "./publishingService.js";
 import { effectiveDetails, exportTable } from "./recruiterFiles.js";
 import { notificationId, notifyMany } from "./notificationService.js";
@@ -25,10 +26,10 @@ function columnsFor(drive, roles) {
 // Someone who withdrew can't be given new marks, but a wrong one can still be corrected.
 const canMark = (app, round, stages, marks) => reachedRound(app, round, stages) && (app.status !== "WITHDRAWN" || marks.some(item => item.round === round));
 
-export async function attendanceSheet(companyId, { roleId } = {}) {
+export async function attendanceSheet(companyId, { roleId, passingYear = "" } = {}) {
   const { company, drive, roles } = await loadPublishing(companyId), chosen = roleId ? roles.filter(role => String(role._id) === roleId) : roles;
   if (!chosen.length) throw new ApiError(404, "Role not found for this company");
-  const apps = await Application.find({ drive: drive._id, ...(roleId ? { role: roleId } : {}) }).select("student role status currentStageKey currentStageName appliedAt createdAt requests snapshot").limit(MOST + 1).lean();
+  const apps = await Application.find({ drive: drive._id, ...(roleId ? { role: roleId } : {}), ...await studentsInBatch(passingYear) }).select("student role status currentStageKey currentStageName appliedAt createdAt requests snapshot").limit(MOST + 1).lean();
   if (apps.length > MOST) throw new ApiError(400, "This company has more than 5,000 applicants. Choose one role.");
   const [records, misses, rules] = await Promise.all([Attendance.find({ drive: drive._id }).lean(), currentMisses(apps.map(app => app.student)), getRules()]);
   const marksOf = new Map(records.map(record => [String(record._id), record.marks])), rounds = columnsFor(drive, chosen);
@@ -95,8 +96,8 @@ export async function saveAttendance(admin, companyId, changes) {
   return { saved };
 }
 
-export async function exportAttendance(companyId, { roleId, format }) {
-  const { company, rounds, rows } = await attendanceSheet(companyId, { roleId });
+export async function exportAttendance(companyId, { roleId, passingYear, format }) {
+  const { company, rounds, rows } = await attendanceSheet(companyId, { roleId, passingYear });
   const columns = [{ key: "name", header: "Name", width: 26 }, { key: "email", header: "Email", width: 38 }, { key: "rollNumber", header: "Roll number", width: 22, format: "@" }, { key: "branch", header: "Branch", width: 20 }, { key: "role", header: "Role", width: 28 }, { key: "status", header: "Application", width: 18 },
     ...rounds.map(round => ({ key: `round:${round.key}`, header: round.name, width: Math.max(18, round.name.length + 6), choices: Object.values(LABELS) }))];
   const buffer = await exportTable("Attendance", columns, rows.map(row => ({ ...row, status: statusLabels[row.status] || row.status, ...Object.fromEntries(rounds.map(round => [`round:${round.key}`, LABELS[row.marks[round.key]?.mark] || (row.open.includes(round.key) ? "" : NOT_REACHED)])) })), format);
@@ -106,8 +107,8 @@ export async function exportAttendance(companyId, { roleId, format }) {
 const words = { PRESENT: ["p", "present", "yes", "y", "1", "attended"], ABSENT: ["a", "absent", "no", "n", "0"], EXCUSED: ["e", "excused", "leave", "exempt"] };
 const markFor = value => attendanceMarks.find(mark => words[mark].includes(plain(value)));
 // Reads a filled sheet and says what would change. Nothing is saved: the admin checks the sheet first.
-export async function readAttendance(companyId, { roleId }, table) {
-  const { rounds, rows } = await attendanceSheet(companyId, { roleId }), headers = (table[0] || []).map(plain);
+export async function readAttendance(companyId, scope, table) {
+  const { rounds, rows } = await attendanceSheet(companyId, scope), headers = (table[0] || []).map(plain);
   const email = headers.findIndex(value => ["email", "emailid", "emailaddress", "studentemail"].includes(value)), roll = headers.findIndex(value => ["rollnumber", "rollno", "enrollmentno", "enrollmentnumber"].includes(value));
   const columns = rounds.map(round => ({ ...round, index: headers.indexOf(plain(round.name)) })).filter(round => round.index >= 0);
   if (email < 0 && roll < 0) throw new ApiError(400, "The file needs an Email or Roll number column.");
@@ -117,7 +118,7 @@ export async function readAttendance(companyId, { roleId }, table) {
   for (const cells of table.slice(1)) {
     const cell = index => index < 0 ? "" : String(cells[index] ?? "").trim(), label = cell(email) || cell(roll);
     const found = rows.filter(row => cell(email) ? row.email.toLowerCase() === cell(email).toLowerCase() : cell(roll) && row.rollNumber && plain(row.rollNumber) === plain(cell(roll)));
-    if (found.length !== 1) { problem(cells, !label ? "No email or roll number" : found.length ? `${label} matches more than one applicant` : `${label} did not apply here`); continue; }
+    if (found.length !== 1) { problem(cells, !label ? "No email or roll number" : found.length ? `${label} matches more than one applicant` : `${label} did not apply here${scope.passingYear ? " or is in another batch" : ""}`); continue; }
     const row = found[0];
     if (used.has(row)) { problem(cells, `${label} is repeated`); continue; }
     used.add(row);

@@ -7,6 +7,7 @@ import PlacedStudent from "../models/PlacedStudent.js";
 import Student from "../models/Student.js";
 import ApiError from "../utils/ApiError.js";
 import uploadToCloudinary from "../utils/uploadToCloudinary.js";
+import { studentsInBatch, yearFilter } from "./batchService.js";
 import { escapeRegex, pageMeta } from "../validators/listValidator.js";
 
 // Replaced in tests and the preview, which never contact the real photo storage.
@@ -19,27 +20,33 @@ const placed = { $or: [{ "offer.status": { $in: ["ACCEPTED", "JOINED"] } }, { st
 const inTransaction = async work => { let result; await mongoose.connection.transaction(async session => { result = await work(session); }); return result; };
 const audit = (admin, action, entry, session) => AuditLog.create([{ actor: admin._id, actorModel: "Admin", action, target: String(entry._id), details: { title: entry.name } }], { session });
 
-export async function listPlaced({ page, limit, search }, staff) {
-  const term = search && { $regex: escapeRegex(search), $options: "i" }, filter = term ? { $or: [{ name: term }, { company: term }, { branch: term }] } : {};
+export async function listPlaced({ page, limit, search, passingYear }, staff) {
+  const term = search && { $regex: escapeRegex(search), $options: "i" }, conditions = term ? [{ $or: [{ name: term }, { company: term }, { branch: term }] }] : [];
+  // Students always see everyone; the batch switch is for the placement team. Without its own batch, an entry follows the student's.
+  if (staff && passingYear !== "") {
+    const linked = { passingYear: null, ...await studentsInBatch(passingYear) };
+    conditions.push({ $or: [linked, passingYear === "none" ? { passingYear: null, student: null } : yearFilter(passingYear)] });
+  }
+  const filter = conditions.length ? { $and: conditions } : {};
   const [entries, total] = await Promise.all([
-    PlacedStudent.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).populate("student", "profilePicture").lean(),
+    PlacedStudent.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).populate("student", "profilePicture passingYear").lean(),
     PlacedStudent.countDocuments(filter),
   ]);
   return { entries: entries.map(entry => ({ _id: entry._id, name: entry.name, branch: entry.branch, company: entry.company, package: entry.package,
-    photo: entry.photo?.url || entry.student?.profilePicture?.url || "", ...(staff ? { ownPhoto: Boolean(entry.photo?.url), revision: entry.revision } : {}) })), ...pageMeta(total, { page, limit }) };
+    photo: entry.photo?.url || entry.student?.profilePicture?.url || "", ...(staff ? { ownPhoto: Boolean(entry.photo?.url), revision: entry.revision, passingYear: entry.passingYear ?? entry.student?.passingYear ?? null } : {}) })), ...pageMeta(total, { page, limit }) };
 }
 
 // Students with an accepted offer who are not on the page yet.
-export async function suggestPlaced({ page, limit, search }) {
+export async function suggestPlaced({ page, limit, search, passingYear }) {
   const shown = await PlacedStudent.distinct("_id", { student: { $ne: null } });
-  const filter = { $and: [placed, { _id: { $nin: shown } }, ...(search ? [{ "snapshot.name": { $regex: escapeRegex(search), $options: "i" } }] : [])] };
+  const filter = { $and: [placed, await studentsInBatch(passingYear), { _id: { $nin: shown } }, ...(search ? [{ "snapshot.name": { $regex: escapeRegex(search), $options: "i" } }] : [])] };
   const [apps, total] = await Promise.all([
     Application.find(filter).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).select("student company snapshot.name snapshot.branch snapshot.roleTitle snapshot.compensation offer.compensationDetails").lean(),
     Application.countDocuments(filter),
   ]);
-  const [students, companies] = await Promise.all([Student.find({ _id: { $in: apps.map(app => app.student) } }).select("profilePicture").lean(), Company.find({ _id: { $in: apps.map(app => app.company) } }).select("companyName").lean()]);
+  const [students, companies] = await Promise.all([Student.find({ _id: { $in: apps.map(app => app.student) } }).select("profilePicture passingYear").lean(), Company.find({ _id: { $in: apps.map(app => app.company) } }).select("companyName").lean()]);
   const find = (list, id) => list.find(item => String(item._id) === String(id));
-  return { entries: apps.map(app => ({ application: app._id, name: app.snapshot.name, branch: app.snapshot.branch || "", role: app.snapshot.roleTitle || "", company: find(companies, app.company)?.companyName || "",
+  return { entries: apps.map(app => ({ application: app._id, name: app.snapshot.name, branch: app.snapshot.branch || "", passingYear: find(students, app.student)?.passingYear ?? null, role: app.snapshot.roleTitle || "", company: find(companies, app.company)?.companyName || "",
     photo: find(students, app.student)?.profilePicture?.url || "", compensation: app.offer?.compensationDetails ? { mode: "TEXT", description: app.offer.compensationDetails } : app.snapshot.compensation || null })), ...pageMeta(total, { page, limit }) };
 }
 

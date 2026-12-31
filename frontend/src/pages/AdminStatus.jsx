@@ -12,9 +12,10 @@ import Pagination from "../components/Pagination.jsx";
 import SaveBar from "../components/SaveBar.jsx";
 import Segmented from "../components/Segmented.jsx";
 import { Sliders } from "../components/icons.js";
-import { filterInput, outlineButton, page as pageLayout, primaryButton, secondaryButton } from "../components/styles.js";
+import { outlineButton, page as pageLayout, primaryButton, secondaryButton } from "../components/styles.js";
 import { Skeleton } from "../components/ui/skeleton.jsx";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import useAcademicPrograms from "../hooks/useAcademicPrograms.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
 import useFitRows from "../hooks/useFitRows.js";
@@ -45,12 +46,12 @@ function Row({ entry, rules, selected, onSelect, onOpen, onBlock }) {
 }
 
 export default function AdminStatus() {
-  const { user } = useAuth(), { programs } = useAcademicPrograms();
-  const [filters, setFilters] = useState({ search: "", passingYear: "", branch: "", status: "" }), [page, setPage] = useState(1), [chosen, setChosen] = useState({});
+  const { user } = useAuth(), { batch } = useBatch(), { programs } = useAcademicPrograms();
+  const [filters, setFilters] = useState({ search: "", branch: "", status: "" }), [page, setPage] = useState(1), [chosen, setChosen] = useState({});
   const [open, setOpen] = useState(null), [action, setAction] = useState(null), [rulesOpen, setRulesOpen] = useState(false), [notice, setNotice] = useState("");
-  const search = useDebouncedValue(filters.search), year = useDebouncedValue(filters.passingYear);
-  const limit = useFitRows(47, 250, 12), list = usePagedQuery("/participation/students", { ...filters, search, passingYear: /^\d{4}$/.test(year) ? year : "", page, limit });
-  const data = list.data, known = data || list.last, loading = list.loading || search !== filters.search || year !== filters.passingYear, changed = Boolean(filters.search || filters.passingYear || filters.branch || filters.status);
+  const search = useDebouncedValue(filters.search);
+  const limit = useFitRows(47, 250, 12), list = usePagedQuery("/participation/students", { ...filters, search, passingYear: batch, page, limit });
+  const data = list.data, known = data || list.last, loading = list.loading || search !== filters.search, changed = Boolean(filters.search || filters.branch || filters.status);
   const picked = Object.values(chosen), rules = known?.rules, count = status => known ? ` ${(status ? known.counts[status] || 0 : known.all).toLocaleString("en-IN")}` : "";
   const filter = patch => { setFilters(old => ({ ...old, ...patch })); setPage(1); setChosen({}); };
   const toggle = entry => setChosen(({ [entry._id]: old, ...rest }) => old ? rest : { ...rest, [entry._id]: entry });
@@ -63,8 +64,7 @@ export default function AdminStatus() {
         <Segmented label="Status" className="max-sm:w-full" value={filters.status} onChange={status => filter({ status })} options={[["", `All${count("")}`], ["SUGGESTED", `Block suggested${count("SUGGESTED")}`], ["BLOCKED", `Blocked${count("BLOCKED")}`], ["WARNING", `Warning${count("WARNING")}`], ["CLEAR", `Clear${count("CLEAR")}`]]} />
         <button type="button" disabled={!rules} onClick={() => setRulesOpen(true)} className={cn(outlineButton, "max-sm:w-full sm:ml-3")}><Sliders weight="bold" className="h-4 w-4" />Rules</button>
       </PageHeader>
-      <FilterBar label="Student filters" search={filters.search} onSearch={value => filter({ search: value })} placeholder="Name, email or roll number" changed={changed} onReset={() => filter({ search: "", passingYear: "", branch: "", status: "" })} className="mb-1.5">
-        <input aria-label="Graduating year" inputMode="numeric" maxLength={4} value={filters.passingYear} onChange={event => filter({ passingYear: event.target.value.replace(/\D/g, "") })} placeholder="Graduating year" className={cn(filterInput, "lg:w-36")} />
+      <FilterBar label="Student filters" search={filters.search} onSearch={value => filter({ search: value })} placeholder="Name, email or roll number" changed={changed} onReset={() => filter({ search: "", branch: "", status: "" })} className="mb-1.5">
         <FilterSelect label="Branch" value={filters.branch} options={[["", "All branches"], ...[...new Set(programs.flatMap(program => program.branches))].map(value => [value, branchLabel(value)])]} onChange={branch => filter({ branch })} className="w-full lg:w-auto" />
       </FilterBar>
       {list.error && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 px-4 py-2.5 text-[14px] text-destructive">{list.error} <button type="button" onClick={list.refresh} className="underline">Try again</button></p>}
@@ -73,7 +73,7 @@ export default function AdminStatus() {
       <section aria-label="Students" className="fill rounded-xl bg-card" aria-busy={loading}>
         {loading ? <div role="status" className="grid gap-1.5 p-4"><span className="sr-only">Loading students…</span>{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-9" />)}</div>
           : data?.entries.length > 0 ? <ul className="divide-y divide-border">{data.entries.map(entry => <Row key={entry._id} entry={entry} rules={rules} selected={Boolean(chosen[entry._id])} onSelect={() => toggle(entry)} onOpen={() => setOpen(entry)} onBlock={() => setAction({ students: [entry], unblock: entry.status === "BLOCKED" })} />)}</ul>
-            : !list.error && <div className="px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No students here" : "No students yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try another status or filter." : "Students appear here after they sign in."}</p></div>}
+            : !list.error && <div className="px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No students here" : batch ? "No students in this batch yet" : "No students yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try another status or filter." : "Students appear here after they sign in."}</p></div>}
       </section>
       {!loading && (data?.pages || 1) > 1 && <Pagination data={data} page={page} onPage={next => { setPage(next); window.scrollTo({ top: 0 }); }} loading={Boolean(list.error)} label="students" />}
       {picked.length > 0 && <SaveBar message={`${plural(picked.length, "student")} selected`}><button type="button" onClick={() => setChosen({})} className={secondaryButton}>Clear</button><button type="button" disabled={!picked.some(entry => entry.status === "BLOCKED")} onClick={() => setAction({ students: picked, unblock: true })} className={secondaryButton}>Unblock</button><button type="button" disabled={!picked.some(entry => entry.status !== "BLOCKED") || picked.length > 200} onClick={() => setAction({ students: picked })} className={primaryButton}>Block</button></SaveBar>}

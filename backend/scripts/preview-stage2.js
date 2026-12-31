@@ -112,6 +112,17 @@ try {
     await saveAttendance(team, id, [{ round: "ppt", mark: "ABSENT", applications: missing.map(app => String(app._id)) }, { round: "ppt", mark: "PRESENT", applications: apps.filter(app => !missing.includes(app)).map(app => String(app._id)) }]);
   }
   await blockStudents(team, { students: [String(people[2]._id)], reason: "Missed three company talks", kind: "DRIVES", drives: 5 });
+  // A second batch: its own students, one drive only for it, and people who have not signed in yet.
+  const juniors = [];
+  for (const [index, branch] of ["CSE", "CSE", "IT", "ECE", "MECHANICAL", "IT"].entries()) {
+    juniors.push(await Student.create({ ...fixture.student, _id: new mongoose.Types.ObjectId(), name: `Junior Candidate ${index + 1}`, email: `junior${index}@example.invalid`, enrollmentNo: `J${100 + index}`, course: "B.Tech", branch, passingYear: 2028, resume: undefined }));
+    await ApprovedStudent.create({ email: `junior${index}@example.invalid`, passingYear: 2028 });
+  }
+  await ApprovedStudent.create([1, 2, 3].map(index => ({ email: `waiting${index}@example.invalid`, passingYear: 2028 })));
+  const internship = await createPublishing(driveSchema.parse({ companyName: "Aster Bank", title: "Summer internship", description: "A disposable drive for the next batch.", registrationDeadline: new Date(Date.now() + 86400000 * 9).toISOString(), roles: [{ ...role, title: "Summer Intern", jobType: "Internship", resumeRequired: false, eligibility: { ...role.eligibility, allowedBranches: ["CSE", "IT", "ECE"], passingYears: [2028] } }], stages: demo.drive.stages.map(({ key, name, kind }) => ({ key, name, kind })) }), fixture.adminId);
+  await changePublishingStatus(internship, { status: "PUBLISHED", revision: 0 }, fixture.adminId);
+  const intern = await getPublishing(internship, team);
+  for (const student of juniors.slice(0, 4)) await Application.create({ student: student._id, company: internship, drive: intern.drive._id, role: intern.roles[0]._id, snapshot: { ...applicationSnapshot(student), roleTitle: "Summer Intern" }, status: "APPLIED", currentStageKey: "applied", currentStageName: "Applied", workflowVersion: 5 });
   const { createSession } = await import("../services/authService.js");
   const { setAuthCookies } = await import("../config/cookie.js");
   const { createApp } = await import("../app.js");
@@ -130,7 +141,7 @@ try {
   const portrait = (back, skin, hair, shirt) => keepPhoto({ mimetype: "image/svg+xml", buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="${back}"/><path d="M30 200c0-42 30-62 70-62s70 20 70 62z" fill="${shirt}"/><rect x="84" y="112" width="32" height="40" rx="14" fill="${skin}"/><ellipse cx="100" cy="86" rx="36" ry="42" fill="${skin}"/><path d="M60 86c-4-40 18-56 42-56 26 0 44 18 38 56-6-18-14-26-26-28-18 4-40 2-54 28z" fill="${hair}"/></svg>`) });
   for (const [index, [name, branch, company, pay, look]] of [["Sample Student A", "CSE", "Northwind Labs", "12 LPA", ["#dfe8d8", "#c98f6b", "#2b211c", "#3f7f5c"]], ["Sample Student B", "ECE", "Helio Systems", "9.5 LPA", ["#f6e3cf", "#e0ac86", "#4a2f22", "#cf6a4a"]], ["Sample Student C", "MECHANICAL", "Quanta Foods", "₹8 LPA", ["#e6e0f5", "#a9714f", "#1d1815", "#7b63c4"]],
     ["Sample Student D", "IT", "Aster Bank", "14 LPA"], ["Sample Student E", "CSE", "Borealis Cloud Technologies India", "24 LPA", ["#f7dfe6", "#d79a78", "#33231d", "#c65b85"]], ["Sample Student F", "CIVIL", "Meridian Works", "7 LPA", ["#f3ead0", "#b77d58", "#221a16", "#b98a2e"]], ["Sample Student G", "CSE", "Northwind Labs", "12 LPA"]].entries())
-    await PlacedStudent.create({ name, branch, company, package: pay, ...(look ? { photo: portrait(...look) } : {}), addedBy: fixture.adminId, createdAt: new Date(Date.now() - index * 60000) });
+    await PlacedStudent.create({ name, branch, company, package: pay, passingYear: index < 5 ? 2027 : 2026, ...(look ? { photo: portrait(...look) } : {}), addedBy: fixture.adminId, createdAt: new Date(Date.now() - index * 60000) });
   const accepted = await Application.findOne({ student: people[3]._id }).sort({ _id: -1 });
   await Application.updateOne({ _id: accepted._id }, { $set: { status: "PLACED", "offer.status": "ACCEPTED", "offer.compensationDetails": "CTC 6 LPA plus joining bonus" } });
   app.get("/__emails", async (req, res) => {

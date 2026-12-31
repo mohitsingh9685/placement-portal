@@ -53,8 +53,9 @@ function RoundHeader({ round, counts, onAll }) {
     </DropdownMenuContent></DropdownMenu>;
 }
 
-export default function AttendanceSheet({ company, roleId }) {
-  const path = `/participation/companies/${company._id}`, query = usePagedQuery(path, roleId ? { roleId } : {}), sheet = query.data || query.last;
+export default function AttendanceSheet({ company, roleId, batch = "" }) {
+  const scope = { ...(roleId ? { roleId } : {}), ...(batch ? { passingYear: batch } : {}) };
+  const path = `/participation/companies/${company._id}`, query = usePagedQuery(path, scope), sheet = query.data || query.last;
   const [drafts, setDrafts] = useState(() => storedDrafts(company._id)), [filters, setFilters] = useState({ search: "", show: "" }), [page, setPage] = useState(1);
   const [busy, setBusy] = useState(""), [error, setError] = useState(""), [notice, setNotice] = useState(""), [problems, setProblems] = useState(null), file = useRef(null);
   useEffect(() => { try { if (Object.keys(drafts).length) sessionStorage.setItem(storageKey(company._id), JSON.stringify(drafts)); else sessionStorage.removeItem(storageKey(company._id)); } catch { /* Marks still work without storage. */ } }, [drafts, company._id]);
@@ -73,12 +74,12 @@ export default function AttendanceSheet({ company, roleId }) {
   }, "The marks could not be saved. Try again.");
   const discard = () => setDrafts(old => { const mine = new Set(rows.flatMap(row => rounds.map(round => cellId(row, round.key)))); return Object.fromEntries(Object.entries(old).filter(([id]) => !mine.has(id))); });
   const download = () => run("download", async () => {
-    const { data } = await API.post(`${path}/export`, roleId ? { roleId } : {}, { responseType: "blob", timeout: 60000 });
+    const { data } = await API.post(`${path}/export`, scope, { responseType: "blob", timeout: 60000 });
     const url = URL.createObjectURL(data), link = document.createElement("a"); link.href = url; link.download = `${company.companyName} attendance.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, "The sheet could not be downloaded. Try again.");
   const upload = chosen => run("upload", async () => {
     const body = new FormData(); body.append("file", chosen);
-    const { data } = await API.post(`${path}/import`, body, { params: roleId ? { roleId } : {}, headers: { "Content-Type": undefined }, timeout: 60000 });
+    const { data } = await API.post(`${path}/import`, body, { params: scope, headers: { "Content-Type": undefined }, timeout: 60000 });
     setDrafts(old => applyChanges(old, rows, data.changes)); if (data.problemCount) setProblems(data);
     setNotice(data.count ? `${plural(data.count, "mark")} filled in from your file. Check them, then save.` : "Nothing in that file is different from this sheet.");
   }, "That file could not be read.");

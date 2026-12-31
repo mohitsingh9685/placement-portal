@@ -98,6 +98,7 @@ const routes = [
   ["GET", "/api/admin/queries/:queryId", "queries.manage", 404],
   ["POST", "/api/admin/queries/:queryId/responses", "queries.manage"],
   ["PUT", "/api/admin/queries/:queryId/assignee", "queries.manage"],
+  ["GET", "/api/admin/batches", "staff"],
   ["GET", "/api/admin/calendar", "staff"],
   ["POST", "/api/admin/events", "updates.manage"],
   ["PUT", "/api/admin/events/:eventId", "updates.manage"],

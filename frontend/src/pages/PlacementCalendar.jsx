@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import API from "../api/axios.js";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import AgendaItem from "../components/calendar/AgendaItem.jsx";
 import { EventForm, NoticeForm } from "../components/calendar/UpdateForms.jsx";
 import Navbar from "../components/Navbar.jsx";
@@ -35,10 +36,10 @@ function Weeks({ days, today, day, byDay, onPick }) {
 }
 
 export default function PlacementCalendar() {
-  const { user } = useAuth(), staff = isStaffRole(user.role), canEdit = hasPermission(user, "updates.manage"), base = staff ? "/admin" : "/student";
+  const { user } = useAuth(), { batch } = useBatch(), staff = isStaffRole(user.role), canEdit = hasPermission(user, "updates.manage"), base = staff ? "/admin" : "/student";
   const [params, setParams] = useSearchParams(), [now] = useState(() => Date.now()), today = dayKey(now);
   const day = /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(params.get("day") || "") ? params.get("day") : today, [start, setStart] = useState(() => weekStart(day));
-  const days = daySpan(start, WEEKS * 7), calendar = usePagedQuery(`${base}/calendar`, calendarRange(days[0], days.length)), notices = usePagedQuery(`${base}/notices`, { limit: 20 });
+  const days = daySpan(start, WEEKS * 7), calendar = usePagedQuery(`${base}/calendar`, { ...calendarRange(days[0], days.length), ...(batch ? { passingYear: batch } : {}) }), notices = usePagedQuery(`${base}/notices`, { limit: 20, ...(batch ? { passingYear: batch } : {}) });
   const [form, setForm] = useState(null), [done, setDone] = useState(""), [failed, setFailed] = useState("");
   const items = calendar.data?.items || [], byDay = itemsByDay(items), agenda = byDay[day] || [], next = items.filter(item => new Date(item.startsAt) > now && dayKey(item.startsAt) > day).slice(0, 4);
   const pick = key => { setParams(key === today ? {} : { day: key }, { replace: true }); if (!days.includes(key)) setStart(weekStart(key)); };

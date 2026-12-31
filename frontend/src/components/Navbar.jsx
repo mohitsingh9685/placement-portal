@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import useAuth from "../auth/useAuth.js";
+import BatchSwitch from "../batch/BatchSwitch.jsx";
 import useNotifications from "../notifications/useNotifications.js";
 import useTheme from "../theme/useTheme.js";
 import API from "../api/axios";
@@ -68,15 +69,16 @@ export default function Navbar() {
   return <nav aria-label="Main" className="sticky top-0 z-50 bg-background">
     <div className="flex h-[52px] w-full items-center gap-3 px-3 sm:px-5">
       <Link to={staff ? "/admin" : "/dashboard"} aria-label="Overview" className={`shrink-0 rounded-lg ${focus}`}><Logo name className="h-[30px]" /></Link>
+      {staff && <BatchSwitch />}
 
-      <div className="hidden items-center gap-0.5 lg:ml-4 lg:flex xl:ml-8">
+      <div className={cn("hidden items-center gap-0.5 lg:flex", staff ? "xl:ml-2" : "lg:ml-4 xl:ml-8")}>
         {links.map(link => <NavLink key={link.to} to={link.to} aria-current={active(link) ? "page" : undefined}
           className={cn("rounded-lg px-3 py-1.5 text-[13px] leading-5 transition-colors", focus, active(link) ? "bg-primary text-primary-foreground" : "hover:bg-card")}>{link.label}</NavLink>)}
       </div>
 
       <form role="search" onSubmit={search} className="ml-auto hidden items-center xl:flex">
         <button type="submit" aria-label="Search" className={tile}><Search weight="bold" className="h-4 w-4" /></button>
-        <input value={term} onChange={event => setTerm(event.target.value)} maxLength={100} aria-label={searchLabel} placeholder={searchLabel} className="h-9 w-[200px] bg-transparent px-3 text-[13px] outline-none" />
+        <input value={term} onChange={event => setTerm(event.target.value)} maxLength={100} aria-label={searchLabel} placeholder={searchLabel} className={cn("h-9 w-[200px] bg-transparent px-3 text-[13px] outline-none", staff && "max-[1399px]:w-[180px]")} />
       </form>
 
       <div className="ml-auto flex items-center gap-1.5 xl:ml-6">
@@ -88,7 +90,7 @@ export default function Navbar() {
         <DropdownMenu>
           <DropdownMenuTrigger aria-label="Your account" className={`flex items-center gap-2.5 rounded-lg ${focus}`}>
             {picture ? <img src={picture} alt="" onError={() => setBrokenPicture(picture)} referrerPolicy="no-referrer" className="h-9 w-9 rounded-lg object-cover" /> : <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-foreground text-[13px] text-background">{initials(user.name)}</span>}
-            <span className="hidden max-w-[150px] text-left md:block"><span className="block truncate text-[13px] leading-4">{user.name}</span><span className="block truncate text-[12px] leading-4 text-muted-foreground">{staff ? roleLabel(user.role) : isGuest ? "Guest" : [user.course, user.branch].filter(Boolean).join(" · ") || "Student"}</span></span>
+            <span className={cn("hidden max-w-[150px] text-left md:block", staff && "lg:hidden min-[1400px]:block")}><span className="block truncate text-[13px] leading-4">{user.name}</span><span className="block truncate text-[12px] leading-4 text-muted-foreground">{staff ? roleLabel(user.role) : isGuest ? "Guest" : [user.course, user.branch].filter(Boolean).join(" · ") || "Student"}</span></span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{user.email}</DropdownMenuLabel><DropdownMenuSeparator />

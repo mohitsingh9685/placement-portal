@@ -12,13 +12,14 @@ import Segmented from "../components/Segmented.jsx";
 import StudentEmailImport from "../components/StudentEmailImport.jsx";
 import RosterStudentDialog from "../components/RosterStudentDialog.jsx";
 import { Plus } from "../components/icons.js";
-import { filterInput, page as pageLayout, primaryButton, secondaryButton } from "../components/styles.js";
+import { page as pageLayout, primaryButton, secondaryButton } from "../components/styles.js";
 import { Skeleton } from "../components/ui/skeleton.jsx";
 import useAcademicPrograms from "../hooks/useAcademicPrograms.js";
 import useDebouncedValue from "../hooks/useDebouncedValue.js";
 import useFitRows from "../hooks/useFitRows.js";
 import usePagedQuery from "../hooks/usePagedQuery.js";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import { cn } from "@/lib/utils";
 import { branchLabel } from "../utils/academics.js";
 import { initials, plural } from "../utils/overview.js";
@@ -49,17 +50,17 @@ export default function AdminStudents() {
   const { user } = useAuth(), [params, setParams] = useSearchParams();
   const { programs, error: programError, retry: retryPrograms } = useAcademicPrograms();
   const canManage = hasPermission(user, "students.manage");
-  const [search, setSearch] = useState(""), [year, setYear] = useState(""), [branch, setBranch] = useState("");
+  const [search, setSearch] = useState(""), { batch } = useBatch(), [branch, setBranch] = useState("");
   const [active, setActive] = useState(""), [page, setPage] = useState(1);
   const [actionError, setActionError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(null), adding = canManage && params.get("add") === "1";
   const setAdding = value => setParams(value ? { add: "1" } : {}, { replace: true });
-  const term = useDebouncedValue(search), classOf = useDebouncedValue(year);
-  const pageSize = useFitRows(47, 240, 12), list = usePagedQuery("/admin/roster", { page, limit: pageSize, search: term, passingYear: /^\d{4}$/.test(classOf) ? classOf : "", branch, active });
-  const data = list.data, loading = list.loading || search !== term || year !== classOf;
-  const branches = [...new Set(programs.flatMap(program => program.branches))], changed = Boolean(search || year || branch || active);
+  const term = useDebouncedValue(search);
+  const pageSize = useFitRows(47, 240, 12), list = usePagedQuery("/admin/roster", { page, limit: pageSize, search: term, passingYear: batch, branch, active });
+  const data = list.data, loading = list.loading || search !== term;
+  const branches = [...new Set(programs.flatMap(program => program.branches))], changed = Boolean(search || branch || active);
   const filter = setter => value => { setter(value); setPage(1); };
-  function resetFilters() { setSearch(""); setYear(""); setBranch(""); setActive(""); setPage(1); }
+  function resetFilters() { setSearch(""); setBranch(""); setActive(""); setPage(1); }
   function imported() { setPage(1); list.refresh(); }
   async function update(entry) {
     if (busy) return;
@@ -75,12 +76,11 @@ export default function AdminStudents() {
 
   return <div className="app-shell"><Navbar />
     <main className={pageLayout}>
-      <PageHeader title="Students" kicker={!data ? "" : changed ? `${plural(data.total, "student")} found` : `${plural(data.total, "student")} on the college list`}>
+      <PageHeader title="Students" kicker={!data ? "" : changed ? `${plural(data.total, "student")} found` : `${plural(data.total, "student")} ${batch ? "in this batch" : "on the college list"}`}>
         <Segmented label="Access" className="max-sm:w-full" value={active} onChange={filter(setActive)} options={[["", "All"], ["true", "Active"], ["false", "Disabled"]]} />
         {canManage && <button type="button" onClick={() => setAdding(true)} className={cn(primaryButton, "bg-brand text-brand-foreground max-sm:w-full sm:ml-3")}><Plus weight="bold" className="h-4 w-4" />Add students</button>}
       </PageHeader>
       <FilterBar label="Student filters" search={search} onSearch={filter(setSearch)} placeholder="Name, email or roll number" changed={changed} onReset={resetFilters} className="mb-1.5">
-        <input aria-label="Graduating year" inputMode="numeric" maxLength={4} value={year} onChange={event => filter(setYear)(event.target.value.replace(/\D/g, ""))} placeholder="Graduating year" className={cn(filterInput, "lg:w-36")} />
         <FilterSelect label="Branch" value={branch} options={[["", "All branches"], ...branches.map(value => [value, branchLabel(value)])]} onChange={filter(setBranch)} className="w-full lg:w-auto" />
       </FilterBar>
       {(list.error || actionError || programError) && <p role="alert" className="mb-1.5 rounded-xl bg-destructive/10 px-4 py-2.5 text-[14px] text-destructive">{actionError || list.error || programError}<button type="button" onClick={() => { setActionError(""); list.refresh(); if (programError) retryPrograms(); }} className="ml-3 underline">Refresh</button></p>}
@@ -90,7 +90,7 @@ export default function AdminStudents() {
       <section aria-label="Student list" className="fill rounded-xl bg-card" aria-busy={loading}>
         {loading ? <div role="status" className="grid gap-1.5"><span className="sr-only">Loading students…</span>{Array.from({ length: 8 }, (_, index) => <div key={index} className="flex items-center gap-4 px-4 py-2.5"><Skeleton className="h-9 w-9 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-36" /></div></div>)}</div>
           : data?.entries.length > 0 ? <ul className="divide-y divide-border">{data.entries.map(entry => <StudentRow key={entry._id} entry={entry} canManage={canManage} busy={busy} onOpen={() => setSelected(entry)} onToggle={() => update(entry)} />)}</ul>
-            : !list.error && <div className="px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No students match these filters" : "No students yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try removing a filter or two." : "Add college emails so students can sign in."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show all students</button>}</div>}
+            : !list.error && <div className="px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{changed ? "No students match these filters" : batch ? "No students in this batch yet" : "No students yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{changed ? "Try removing a filter or two." : "Add college emails so students can sign in."}</p>{changed && <button type="button" onClick={resetFilters} className={cn(secondaryButton, "mt-6")}>Show all students</button>}</div>}
       </section>
       {!loading && (data?.pages || 1) > 1 && <Pagination data={{ ...data, limit: pageSize }} page={page} onPage={next => { setPage(next); window.scrollTo({ top: 0 }); }} loading={Boolean(list.error)} label="students" />}
     </main>

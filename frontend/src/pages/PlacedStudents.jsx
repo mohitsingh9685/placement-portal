@@ -1,6 +1,7 @@
 import { useState } from "react";
 import API from "../api/axios.js";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import FilterBar from "../components/FilterBar.jsx";
 import Navbar from "../components/Navbar.jsx";
 import Notice from "../components/Notice.jsx";
@@ -32,9 +33,9 @@ function Card({ person, busy, onEdit, onRemove }) {
 
 // The same page for everyone; the placement team also gets the buttons.
 export default function PlacedStudents() {
-  const { user } = useAuth(), manage = hasPermission(user, "updates.manage");
+  const { user } = useAuth(), { batch } = useBatch(), manage = hasPermission(user, "updates.manage");
   const [text, setText] = useState(""), search = useDebouncedValue(text), [page, setPage] = useState(1), [dialog, setDialog] = useState(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(null);
-  const list = usePagedQuery("/placed", { search, page, limit: 24 }), data = list.data, loading = list.loading || search !== text;
+  const list = usePagedQuery("/placed", { search, page, limit: 24, ...(batch ? { passingYear: batch } : {}) }), data = list.data, loading = list.loading || search !== text;
   function finished(done) { setDialog(null); setMessage({ text: done }); list.refresh(); }
   async function remove(person) {
     if (!window.confirm(`Remove ${person.name} from placed students?`)) return;
@@ -52,7 +53,7 @@ export default function PlacedStudents() {
       <section aria-label="Placed students" aria-busy={loading} className="fill -mx-2 px-2 pb-3">
         {loading ? <div role="status" className={grid}><span className="sr-only">Loading placed students…</span>{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-[280px] rounded-xl" />)}</div>
           : data?.entries.length > 0 ? <ul className={grid}>{data.entries.map(person => <Card key={person._id} person={person} busy={busy} onEdit={manage ? () => setDialog({ entry: person }) : undefined} onRemove={() => remove(person)} />)}</ul>
-            : !list.error && <div className="rounded-xl bg-card px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{search ? "No match" : "No one here yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{search ? "Try another name, company or branch." : manage ? "Add a placed student. They also appear on every student’s Overview." : "Placed students will appear here."}</p></div>}
+            : !list.error && <div className="rounded-xl bg-card px-6 py-12 text-center"><h2 className="text-[18px] font-normal tracking-[-0.02em]">{search ? "No match" : batch ? "No one from this batch yet" : "No one here yet"}</h2><p className="mt-2 text-[14px] text-muted-foreground">{search ? "Try another name, company or branch." : manage ? "Add a placed student. They also appear on every student’s Overview." : "Placed students will appear here."}</p></div>}
       </section>
       {!loading && (data?.pages || 1) > 1 && <Pagination data={data} page={page} onPage={next => { setPage(next); window.scrollTo({ top: 0 }); }} loading={Boolean(list.error)} label="students" />}
     </main>

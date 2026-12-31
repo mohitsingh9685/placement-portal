@@ -1,5 +1,6 @@
 import Application from "../models/Application.js";
 import mongoose from "mongoose";
+import { studentsInBatch } from "./batchService.js";
 import { applicationListSchema, escapeRegex, pageMeta } from "../validators/listValidator.js";
 
 // Filtering and sorting use the same accepted snapshot shown in the applicant card/export.
@@ -9,6 +10,8 @@ export async function listApplications(base, rawQuery) {
   const query = applicationListSchema.parse(rawQuery);
   const filter = {};
   if (query.roleId) base = { ...base, role: new mongoose.Types.ObjectId(query.roleId) };
+  // A link to one application opens it whichever batch is chosen.
+  if (!query.applicationId) base = { ...await studentsInBatch(query.passingYear), ...base };
   if (query.status !== "ALL") filter.status = query.status;
   if (query.stage) filter.currentStageKey = query.stage;
   if (query.applicationId) filter._id = new mongoose.Types.ObjectId(query.applicationId);

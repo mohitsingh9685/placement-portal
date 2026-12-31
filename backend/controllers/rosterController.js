@@ -7,6 +7,8 @@ import AuthSession from "../models/AuthSession.js";
 import RosterImport from "../models/RosterImport.js";
 import AuditLog from "../models/AuditLog.js";
 import ApiError from "../utils/ApiError.js";
+import { batchYear, rosterYear } from "../services/batchService.js";
+import { batch } from "../validators/listValidator.js";
 import { parseRoster } from "../services/rosterParser.js";
 import { lockAdminAccess } from "../services/adminManagementService.js";
 
@@ -22,9 +24,9 @@ export async function listRoster(req, res, next) {
     if (req.query.search) profileFilter.$or = ["email", "displayName", "displayEnrollmentNo"].map(key => ({ [key]: { $regex: escapeRegex(String(req.query.search).trim().slice(0,100)), $options: "i" } }));
     if (req.query.branch) profileFilter["student.branch"] = { $regex: `^${escapeRegex(String(req.query.branch).trim().slice(0,100))}$`, $options: "i" };
     if (req.query.passingYear) {
-      const year = Number(req.query.passingYear);
-      if (!Number.isInteger(year)) throw new ApiError(400, "Enter a valid graduating year");
-      profileFilter["student.passingYear"] = year;
+      const { success, data } = batch.safeParse(req.query.passingYear);
+      if (!success) throw new ApiError(400, "Enter a valid graduating year");
+      profileFilter.batch = batchYear(data);
     }
     const profileFields = Object.fromEntries("name email enrollmentNo course branch passingYear profileCompleted cgpa tenthPercentage twelfthPercentage entryQualification diplomaPercentage diplomaBranch diplomaCollege diplomaPassingYear activeBacklogs totalBacklogs profileVersion".split(" ").map(key => [key, 1]));
     const displayed = field => ({ $cond: [{ $in: [{ $ifNull: [`$student.${field}`, ""] }, [""]] }, `$${field}`, `$student.${field}`] });
@@ -34,11 +36,11 @@ export async function listRoster(req, res, next) {
       { $match: filter },
       { $lookup: { from: Student.collection.name, localField: "email", foreignField: "email", pipeline: [{ $match: { role: "student" } }, { $project: profileFields }], as: "student" } },
       { $set: { student: { $ifNull: [{ $arrayElemAt: ["$student", 0] }, null] } } },
-      { $set: { displayName: displayed("name"), displayEnrollmentNo: displayed("enrollmentNo") } },
+      { $set: { batch: rosterYear, displayName: displayed("name"), displayEnrollmentNo: displayed("enrollmentNo") } },
       { $match: profileFilter },
       { $facet: {
         total: [{ $count: "count" }],
-        entries: [{ $sort: { email: 1, _id: 1 } }, { $skip: (page - 1) * limit }, { $limit: limit }, { $unset: ["displayName", "displayEnrollmentNo"] }],
+        entries: [{ $sort: { email: 1, _id: 1 } }, { $skip: (page - 1) * limit }, { $limit: limit }, { $unset: ["batch", "displayName", "displayEnrollmentNo"] }],
       } },
     ]);
     const total = result.total[0]?.count || 0;
@@ -49,6 +51,8 @@ export async function previewRoster(req, res, next) {
   try {
     let rows;
     try { rows = parseRoster(req.body.csv); } catch (error) { throw new ApiError(400, error.message); }
+    // Rows without their own year join the chosen batch.
+    if (req.body.passingYear) for (const row of rows) if (row.status === "READY") row.record.passingYear ??= req.body.passingYear;
     const emails = rows.filter(row => row.status === "READY").map(row => row.record.email);
     const [approvals, admins] = await Promise.all([
       ApprovedStudent.find({ email: { $in: emails } }).select("email role isActive").lean(),

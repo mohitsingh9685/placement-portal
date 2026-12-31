@@ -1,11 +1,14 @@
 import { useState } from "react";
 import API from "../api/axios.js";
+import useBatch from "../batch/useBatch.js";
+import usePagedQuery from "../hooks/usePagedQuery.js";
 import DetailDrawer from "./DetailDrawer.jsx";
 import Pagination from "./Pagination.jsx";
 import { SegmentBar, Stat } from "./overview/Charts.jsx";
 import { ArrowLeft, CheckCircle, Upload } from "./icons.js";
 import { field, focusRing, primaryButton, secondaryButton } from "./styles.js";
 import { cn } from "@/lib/utils";
+import { batchLabel, batchOptions, yearOf } from "../utils/batch.js";
 import { plural } from "../utils/overview.js";
 
 const results = {
@@ -18,6 +21,7 @@ const results = {
 
 // Shown in a side panel: paste or upload emails, check the result, then approve.
 export default function StudentEmailImport({ onImported, onClose }) {
+  const chosen = useBatch().batch, batches = usePagedQuery("/admin/batches"), [year, setYear] = useState(yearOf(chosen));
   const [csv, setCsv] = useState(""), [preview, setPreview] = useState(null), [tab, setTab] = useState("input");
   const [page, setPage] = useState(1), [fileName, setFileName] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const previewData = preview && { total: preview.rows.length, pages: Math.max(1, Math.ceil(preview.rows.length / 10)), limit: 10 };
@@ -37,7 +41,7 @@ export default function StudentEmailImport({ onImported, onClose }) {
   async function createPreview() {
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
-    try { setPreview((await API.post("/admin/roster/imports", { csv })).data); setPage(1); setTab("preview"); }
+    try { setPreview((await API.post("/admin/roster/imports", { csv, ...(year ? { passingYear: Number(year) } : {}) })).data); setPage(1); setTab("preview"); }
     catch (failure) { setError(failure.response?.data?.message || "Unable to preview import."); }
     finally { setBusy(false); }
   }
@@ -61,9 +65,10 @@ export default function StudentEmailImport({ onImported, onClose }) {
       {error && <p role="alert" className="mb-5 rounded-lg bg-destructive/10 p-4 text-[14px] leading-5 text-destructive">{error}</p>}
       {notice && <p role="status" className="mb-5 flex items-center gap-3 rounded-lg bg-brand p-4 text-[14px] leading-5 text-brand-foreground"><CheckCircle weight="fill" aria-hidden="true" className="h-5 w-5 shrink-0" />{notice}</p>}
       {step === "input" ? <div className="space-y-3">
+        <label className="block text-[13px] leading-5">Batch<select value={year} disabled={busy} onChange={event => { setYear(event.target.value); setPreview(null); }} className={cn(field, "mt-1.5")}><option value="">Not set</option>{batchOptions(batches.data, year).filter(([id]) => yearOf(id)).map(([id]) => <option key={id} value={id}>{batchLabel(id)}</option>)}</select></label>
         <label className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed border-input px-4 py-9 text-center text-[15px] leading-5 focus-within:ring-2 focus-within:ring-ring", busy ? "opacity-50" : "cursor-pointer hover:bg-muted")}><Upload weight="bold" aria-hidden="true" className="mb-1 h-5 w-5" />{fileName || "Upload a CSV"}<span className="text-[13px] text-muted-foreground">{fileName ? "Choose another file" : "Up to 1 MB"}</span><input type="file" accept=".csv,text/csv" disabled={busy} onChange={readFile} className="sr-only" /></label>
         <label className="block text-[13px] leading-5"><span className="flex justify-between gap-3">Or paste emails<span aria-live="polite" className="text-muted-foreground">{emails > 0 && plural(emails, "email")}</span></span><textarea rows={11} value={csv} disabled={busy} maxLength={1024 * 1024} onChange={event => changeCsv(event.target.value)} className={cn(field, "mt-1.5 leading-6")} placeholder={"student@college.edu\nanother@college.edu"} /></label>
-        <details className="border-t border-border pt-4 text-[14px] leading-6"><summary className="disclosure cursor-pointer rounded leading-5">CSV format</summary><p className="mt-3 break-words">email, name, enrollmentNo, branch, passingYear</p><p className="mt-1 text-muted-foreground">Only the email is required.</p></details>
+        <details className="border-t border-border pt-4 text-[14px] leading-6"><summary className="disclosure cursor-pointer rounded leading-5">CSV format</summary><p className="mt-3 break-words">email, name, enrollmentNo, branch, passingYear</p><p className="mt-1 text-muted-foreground">Only the email is required. A passingYear in the file wins over the batch above.</p></details>
       </div> : <>
         <SegmentBar total={preview.rows.length} label="Import result" rest="Need fixing" segments={[{ label: "New", value: preview.summary.READY, tone: "brand" }, { label: "Skipped", value: skipped, tone: "ink" }]} />
         <div className="mt-4 grid grid-cols-3 gap-3"><Stat value={preview.summary.READY} label="New" tone="brand" /><Stat value={skipped} label="Skipped" tone="ink" /><Stat value={problems} label="Need fixing" tone="soft" /></div>

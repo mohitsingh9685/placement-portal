@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import API from "../api/axios.js";
 import useAuth from "../auth/useAuth.js";
+import useBatch from "../batch/useBatch.js";
 import FilterSelect from "../components/FilterSelect.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import Segmented from "../components/Segmented.jsx";
@@ -67,9 +68,9 @@ function Conversation({ id, me, handlers, onChanged }) {
 }
 
 export default function AdminQueries() {
-  const { user } = useAuth(), [params, setParams] = useSearchParams(), [now] = useState(() => Date.now()), [page, setPage] = useState(1);
+  const { user } = useAuth(), { batch } = useBatch(), [params, setParams] = useSearchParams(), [now] = useState(() => Date.now()), [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ status: "OPEN", category: "", assignee: "" }), [search, setSearch] = useState("");
-  const term = useDebouncedValue(search), limit = useFitRows(63, 250), list = usePagedQuery("/admin/queries", { ...filters, search: term, page, limit }, 30000), handlers = usePagedQuery("/admin/query-handlers");
+  const term = useDebouncedValue(search), limit = useFitRows(63, 250), list = usePagedQuery("/admin/queries", { ...filters, search: term, passingYear: batch, page, limit }, 30000), handlers = usePagedQuery("/admin/query-handlers");
   const data = list.data || list.last, open = params.get("open") || "", selected = open || data?.queries[0]?._id || "", show = value => setParams(value, { replace: true });
   const filter = patch => { setFilters(old => ({ ...old, ...patch })); setPage(1); show({}); };
   const count = status => data?.counts[status] ? ` ${data.counts[status]}` : "";

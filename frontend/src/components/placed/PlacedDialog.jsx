@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import API from "../../api/axios.js";
+import useBatch from "../../batch/useBatch.js";
 import useAcademicPrograms from "../../hooks/useAcademicPrograms.js";
 import useDebouncedValue from "../../hooks/useDebouncedValue.js";
 import usePagedQuery from "../../hooks/usePagedQuery.js";
@@ -9,6 +10,7 @@ import { field, focusRing, iconButton, primaryButton, secondaryButton } from "..
 import { Skeleton } from "../ui/skeleton.jsx";
 import { cn } from "@/lib/utils";
 import { branchLabel } from "../../utils/academics.js";
+import { batchLabel, batchOptions, yearOf } from "../../utils/batch.js";
 import { offerPackage } from "../../utils/placed.js";
 import PlacedPhoto from "./PlacedPhoto.jsx";
 
@@ -16,7 +18,7 @@ const row = cn("flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left ho
 
 // First choice when adding: someone with an accepted offer, or anyone else by hand.
 function Chooser({ onPick }) {
-  const [text, setText] = useState(""), search = useDebouncedValue(text), list = usePagedQuery("/placed/suggestions", { search, limit: 20 }), entries = list.data?.entries;
+  const { batch } = useBatch(), [text, setText] = useState(""), search = useDebouncedValue(text), list = usePagedQuery("/placed/suggestions", { search, limit: 20, passingYear: batch }), entries = list.data?.entries;
   return <div className="mt-4">
     <label className="flex items-center gap-2.5 rounded-lg bg-muted px-3 focus-within:ring-2 focus-within:ring-ring"><Search weight="bold" aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="sr-only">Search students with an accepted offer</span><input type="search" autoFocus maxLength={100} value={text} onChange={event => setText(event.target.value)} placeholder="Student with an accepted offer" className="h-10 w-full min-w-0 bg-transparent text-[14px] outline-none" /></label>
     <div className="-mx-2 mt-2 h-[240px] overflow-y-auto px-0.5" aria-busy={list.loading}>
@@ -29,8 +31,8 @@ function Chooser({ onPick }) {
 }
 
 function Details({ entry, person, busy, setBusy, onClose, onDone }) {
-  const id = useId(), { programs } = useAcademicPrograms(), start = entry || person;
-  const [form, setForm] = useState({ name: start?.name || "", branch: start?.branch ? branchLabel(start.branch) : "", company: start?.company || "", package: entry?.package || offerPackage(person?.compensation) });
+  const id = useId(), { programs } = useAcademicPrograms(), start = entry || person, { batch } = useBatch(), batches = usePagedQuery("/admin/batches");
+  const [form, setForm] = useState({ name: start?.name || "", branch: start?.branch ? branchLabel(start.branch) : "", company: start?.company || "", package: entry?.package || offerPackage(person?.compensation), passingYear: String(start ? start.passingYear ?? "" : yearOf(batch)) });
   const [photo, setPhoto] = useState(null), [removed, setRemoved] = useState(false), [error, setError] = useState("");
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
   const own = photo || (entry?.ownPhoto && !removed), shown = photo?.url || (removed ? "" : start?.photo);
@@ -68,6 +70,7 @@ function Details({ entry, person, busy, setBusy, onClose, onDone }) {
       <div className="min-w-0 flex-1 space-y-3">
         {input("name", "Name", 100, { autoFocus: !person, autoComplete: "off" })}{input("company", "Company", 100, { autoComplete: "off" })}
         <div className="grid grid-cols-2 gap-3">{input("branch", "Branch", 60, { list: id, autoComplete: "off" })}{input("package", "Package", 40, { placeholder: "12 LPA", autoComplete: "off" })}</div>
+        <label className="block text-[13px] leading-5">Batch<select value={form.passingYear} onChange={event => setForm(old => ({ ...old, passingYear: event.target.value }))} className={cn(field, "mt-1")}><option value="">Not set</option>{batchOptions(batches.data, form.passingYear).filter(([year]) => yearOf(year)).map(([year]) => <option key={year} value={year}>{batchLabel(year)}</option>)}</select></label>
         <datalist id={id}>{[...new Set(programs.flatMap(program => program.branches))].map(branch => <option key={branch} value={branchLabel(branch)} />)}</datalist>
       </div>
     </fieldset>

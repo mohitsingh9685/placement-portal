@@ -18,6 +18,18 @@ The account-management API cannot edit the caller or an existing Super Admin. An
 
 Sources: [authController.js](../backend/controllers/authController.js), [rosterController.js](../backend/controllers/rosterController.js), [adminManagementService.js](../backend/services/adminManagementService.js).
 
+## Batches
+
+A batch is everyone with the same graduating year (`passingYear`), so 2023–2027 is the batch of 2027. Shorter courses finishing that year belong to it too. Nothing new is stored: the switch beside the logo filters every admin page and is remembered on that device. Students are not affected by it.
+
+- The batches graduating in this academic year (July to June) and the next are always offered, along with every year found on students, drives and placed students.
+- Companies: drives that name the year, drives its students applied to, and open drives with no year. A closed drive with no year stays with the batches that applied.
+- Notices and events with no year belong to every batch.
+- New roles, notices, events, student imports and placed students start with the chosen batch; the admin can change it.
+- Publishing results still covers every applicant for the role, whichever batch is on screen. The form says so.
+
+Source: [batchService.js](../backend/services/batchService.js).
+
 ## Profiles, education and resumes
 
 Student profile writes use validated fields and increment `profileVersion`. The server controls identity, role and placement status. Use the academics catalogue for course/branch choices rather than maintaining a separate list in a client. The B.Tech branch choices are CSE, IT, ECE, Mechanical and EEE.
