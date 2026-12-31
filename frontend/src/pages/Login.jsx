@@ -5,23 +5,22 @@ import { useNavigate, Navigate } from "react-router-dom";
 import { clearGuestSession, createGuestUser } from "../utils/guestSession";
 
 import Logo from "../components/Logo.jsx";
-import ProductBoard from "../components/login/ProductBoard.jsx";
-import RisingTicks from "../components/login/RisingTicks.jsx";
-import { ArrowUpRight, Moon, Sun } from "../components/icons.js";
-import { iconButton, secondaryButton } from "../components/styles.js";
-import { cn } from "@/lib/utils";
-import useTheme from "../theme/useTheme.js";
+import campus from "../assets/campus.webp";
+import campusSmall from "../assets/campus-small.webp";
 import useAuth from "../auth/useAuth.js";
 import SessionStatus from "../auth/SessionStatus.jsx";
+import { BRAND } from "../brand.js";
 import { sessionDestination } from "../utils/session.js";
 import { isStaffRole } from "../utils/permissions.js";
 
+// Google draws its own button at a fixed 40px height, so it is enlarged to match the page.
+const GOOGLE_SCALE = 1.2;
+
 function Login() {
   const { user, loading, error: sessionError, retry, updateUser } = useAuth();
-  const navigate = useNavigate(), { theme, toggle } = useTheme();
+  const navigate = useNavigate();
   const [googleError, setGoogleError] = useState("");
-  // Google draws its own button and needs a pixel width: the panel minus its padding.
-  const [googleWidth] = useState(() => String(window.innerWidth >= 1024 ? 356 : Math.min(400, window.innerWidth - 48)));
+  const [googleWidth] = useState(() => String(Math.floor(Math.min(354, window.innerWidth - 82) / GOOGLE_SCALE)));
 
   // While the server is down, ask quietly every few seconds and carry on as soon as it answers.
   useEffect(() => {
@@ -89,52 +88,44 @@ function Login() {
   if (loading && !user) return <SessionStatus />;
   if (user) return <Navigate to={sessionDestination(user)} replace />;
 
+  // The photo is always an evening scene, so this page looks the same in both themes.
   return (
-    <main className="app-shell w-full p-2 lg:p-3">
-      <div className="fill-cols grid gap-1.5 lg:grid-cols-[384px_minmax(0,1fr)] lg:!grid-rows-[minmax(0,1.35fr)_auto_minmax(264px,1fr)] lg:!overflow-hidden">
-        <div className="grid min-w-0 gap-1.5 lg:row-span-3 lg:grid-rows-subgrid">
-          <section aria-label="Welcome" className="insight-surface relative flex min-h-[230px] flex-col lg:row-span-2 overflow-hidden rounded-xl p-4 lg:min-h-0">
-            <div className="flex shrink-0 items-center justify-between">
-              <Logo name onBrand />
-              <button type="button" onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} className={cn(iconButton, "-m-1 hover:bg-foreground/10 focus-visible:outline-current")}>{theme === "dark" ? <Sun weight="fill" className="h-4 w-4" /> : <Moon weight="fill" className="h-4 w-4" />}</button>
-            </div>
-            <h1 className="mt-4 shrink-0 text-[36px] font-normal leading-[38px] tracking-[-0.04em] lg:mt-5 lg:text-[42px] lg:leading-[43px]">Every drive, test and offer on one&nbsp;screen.</h1>
-            <RisingTicks className="-mx-4 -mb-4 mt-4 min-h-0 flex-1 px-4" />
-          </section>
+    <main className="relative isolate flex min-h-dvh items-end justify-center overflow-hidden bg-[#1b1630] p-4 text-white sm:items-center lg:justify-end lg:pr-[9vw]">
+      <picture>
+        <source media="(max-width: 767px)" srcSet={campusSmall} />
+        <img src={campus} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover object-[50%_40%]" />
+      </picture>
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0d0a1c]/60 via-transparent to-transparent" />
 
-          <section aria-labelledby="sign-in" className="flex flex-col rounded-xl bg-card p-4">
-            <h2 id="sign-in" className="text-[28px] font-normal leading-8 tracking-[-0.03em]">Sign in or sign up</h2>
-            {/* One slot for guidance or a problem, so the panel never changes height. */}
-            <div className="mb-3 mt-2 min-h-[44px] text-[14px] leading-[21px]">
-              {googleError ? <p role="alert" className="text-destructive">{googleError}</p>
-                : sessionError ? <p role="status">The server isn’t answering. Reconnecting… <button type="button" onClick={retry} className="underline underline-offset-4">Try now</button></p>
-                  : <p className="text-muted-foreground">Use the Google account your placement office added. New students set up their profile next.</p>}
-            </div>
+      <section aria-labelledby="sign-in" className="flex w-full max-w-[420px] flex-col items-center rounded-[28px] border border-white/20 bg-[#17112e]/45 px-[24px] py-8 text-center shadow-[0_30px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl sm:px-[32px] sm:py-10">
+        <div className="flex h-[92px] w-[92px] items-center justify-center rounded-full border border-white/20 bg-white/10 shadow-[0_0_60px_rgba(52,211,153,0.5)]"><Logo className="h-[50px]" /></div>
+        <h1 id="sign-in" className="mt-6 text-[32px] font-semibold leading-10 tracking-[-0.03em]">Welcome to {BRAND}</h1>
+        <p className="mt-1.5 text-[16px] leading-6 text-white/75">Sign in with your college account</p>
 
-            <div className="mt-auto min-h-[44px]" style={{ colorScheme: "light" }}>
-              <GoogleLogin
-                key={theme}
-                onSuccess={handleGoogleSuccess}
-                onError={() => {
-                  setGoogleError(
-                    "Google could not open the sign-in window. Allow pop-ups for this site and try again."
-                  );
-                }}
-                theme={theme === "dark" ? "outline" : "filled_black"}
-                shape="rectangular"
-                size="large"
-                text="continue_with"
-                logo_alignment="left"
-                width={googleWidth}
-              />
-            </div>
-            <button type="button" onClick={handleGuestLogin} className={cn(secondaryButton, "mt-1 h-10 w-full shrink-0 justify-between")}>Look around as a guest<ArrowUpRight weight="bold" aria-hidden="true" className="h-3.5 w-3.5" /></button>
-            <p className="mt-2 text-[12px] leading-4 text-muted-foreground">Guests get a sample profile. Nothing they do reaches the placement office.</p>
-          </section>
+        <div className="mt-8 flex h-[48px] w-full items-center justify-center" style={{ colorScheme: "light" }}>
+          <div style={{ transform: `scale(${GOOGLE_SCALE})` }}>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => {
+                setGoogleError(
+                  "Google could not open the sign-in window. Allow pop-ups for this site and try again."
+                );
+              }}
+              theme="outline"
+              shape="pill"
+              size="large"
+              text="continue_with"
+              logo_alignment="center"
+              width={googleWidth}
+            />
+          </div>
         </div>
+        <div aria-hidden="true" className="my-4 flex w-full items-center gap-3 text-[14px] text-white/60 before:h-px before:flex-1 before:bg-white/20 after:h-px after:flex-1 after:bg-white/20">or</div>
+        <button type="button" onClick={handleGuestLogin} className="h-[48px] w-full rounded-full border border-white/25 bg-white/10 text-[16px] font-medium transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Continue as guest</button>
 
-        <ProductBoard />
-      </div>
+        {googleError ? <p role="alert" className="mt-4 text-[14px] leading-[21px] text-[#ffc2c2]">{googleError}</p>
+          : sessionError && <p role="status" className="mt-4 text-[14px] leading-[21px] text-white/80">The server isn’t answering. Reconnecting… <button type="button" onClick={retry} className="underline underline-offset-4">Try now</button></p>}
+      </section>
     </main>
   );
 }
